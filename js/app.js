@@ -116,7 +116,7 @@ FOGLI.consegna = ({ titolo, testo, bottone, file, poi }) => { mostra(titolo, h`<
   // Quando si torna nell'app si aggiornano conto alla rovescia, meteo e cambi.
   document.addEventListener('visibilitychange', () => { if (document.hidden || modo !== 'pronto') return; ridisegna(); aggiornaCambi(); const t = trova('viaggi', rotta().v); if (t) aggiornaMeteo(t); });
   setInterval(() => { if (!document.hidden && !$('#main').contains(document.activeElement)) ridisegna(); }, 60000);
-  document.documentElement.classList.toggle('ios', iOS); disegna(); avvia().then(() => trova('impostazioni', 'ponte') && togli('impostazioni', 'ponte')); // resto della vecchia versione
+  document.documentElement.classList.toggle('ios', iOS); disegna(); avvia().then(() => { if (modo !== 'pronto') return; if (trova('impostazioni', 'ponte')) togli('impostazioni', 'ponte'); tornaDaAttivazione(); });
 
   // Funziona senza internet. Quando c'è una versione nuova compare in alto il pulsante Aggiorna.
   if ('serviceWorker' in navigator && window.isSecureContext) {

@@ -81,7 +81,7 @@ async function invia(t, testo, id, titolo) {
   const prop = [], prima = messaggi(id).filter(m => m.t).slice(-16).map(m => ({ role: m.r === 'u' ? 'user' : 'assistant', content: m.t })); while (prima[0]?.role === 'assistant') prima.shift();
   Object.assign(chatStato, { err: '', attesa: id, parziale: '', ctl: new AbortController() }); chatStato.bozza[nuova ? 'nuova' : id] = '';
   salvaMsg(id, v, { r: 'u', t: testo, o: Date.now() }); if (titolo && nuova) cambia('chat', id, { titolo }); if (nuova) vaiChat(v, id); scendi(true);
-  if (!chiaveAI()) { chatStato.attesa = null; ridisegna(); return; } // la domanda resta lì e parte appena si collega Claude
+  if (!chiaveAI()) { chatStato.attesa = null; ridisegna(); return; } // la domanda resta lì e parte appena si attiva l'assistente
   const ancora = () => !!trova('chat', id); // la conversazione potrebbe essere stata eliminata nel frattempo
   try {
     const r = await chiediAI({ istruzioni: t ? regoleViaggio(t, id) : regoleGenerali(), input: [...prima, { role: 'user', content: testo }], strumenti: t ? strumentiViaggio(t, prop) : strumentiGenerali(prop), segnale: chatStato.ctl.signal, suTesto: x => { chatStato.parziale = x; const e = $('#parziale'); if (e && rottaChat() === id) { e.innerHTML = md(x); scendi(); } } });
@@ -92,7 +92,7 @@ async function invia(t, testo, id, titolo) {
     else if (e?.name !== 'AbortError') { const c = trova('chat', id); if (c && c.msgs.at(-1)?.r === 'u') salva('chat', { ...c, msgs: c.msgs.slice(0, -1) }); if (!chatStato.bozza[id]) chatStato.bozza[id] = testo; }
   } finally { chatStato.attesa = null; chatStato.parziale = ''; ridisegna(); scendi(); }
 }
-// Domanda scritta prima di collegare Claude.
+// Domanda scritta prima di attivare l'assistente.
 const daCollegare = id => !chiaveAI() && messaggi(id).at(-1)?.r === 'u';
 function riprendi(id) { const c = trova('chat', id), m = c?.msgs.at(-1); if (m?.r !== 'u' || chatStato.attesa) return; salva('chat', { ...c, msgs: c.msgs.slice(0, -1) }); invia(viaggioDi(id), m.t, id); }
 const rottaChat = () => rotta().c || null;
@@ -160,7 +160,7 @@ function vistaChat(t, id) {
   return h`<div class="chat">${t ? '' : h`<div class="chat-testa"><h1>Assistente</h1>${S.viaggi.length ? h`<button class="btn chiaro mini" data-a="apri" data-f="collegaChat" data-id="${id}">${ico('valigia')}Collega a un viaggio</button>` : ''}</div>`}
   <div class="msgs">${c.msgs.map(m => h`<div class="msg ${m.r}"><div>${m.t && h`<div class="bolla">${m.r === 'a' ? md(m.t) : m.t}</div>`}${(m.prop || []).map((p, i) => cardProposta(t, m, p, i))}${m.fonti?.length ? h`<p class="fonti">Fonti: ${m.fonti.map((f, i) => h`${i ? ' · ' : ''}<a href="${linkFuori(f.url)}" target="_blank" rel="noopener">${f.title || f.url}</a>`)}</p>` : ''}</div></div>`)}
   ${at ? h`<div class="msg a"><div><div class="bolla" id="parziale">${chatStato.parziale ? md(chatStato.parziale) : h`<span class="puntini" role="status" aria-label="Sto pensando"><i></i><i></i><i></i></span>`}</div></div></div>` : ''}${chatStato.err && chatStato.errDi === id ? h`<p class="err" role="alert">${chatStato.err}</p>` : ''}</div>
-  ${daCollegare(id) ? h`<div class="card pad collega"><h3>Collega Claude per avere la risposta</h3><p class="muto">Si fa una volta sola. Poi ti rispondo sempre qui.</p><button class="btn blu" data-a="apri" data-f="chiave">${ico('stelle')}Collega Claude</button></div>` : ''}<div class="scrivi">${scriviChat(t?.id || '', id, at)}</div></div>`;
+  ${daCollegare(id) ? h`<div class="card pad collega"><h3>Attiva l’assistente per avere la risposta</h3><p class="muto">È gratis e si fa una volta sola. Poi ti rispondo sempre qui.</p><button class="btn blu" data-a="apri" data-f="chiave">${ico('stelle')}Attiva gratis</button></div>` : ''}<div class="scrivi">${scriviChat(t?.id || '', id, at)}</div></div>`;
 }
 V.assistente = t => { const c = rottaChat(); return c ? vistaChat(t, c) : paginaAssistente(t); };
 VISTE.assistente = () => V.assistente(null);

@@ -169,14 +169,17 @@ function aggiungiVoci(t, voci) {
 /* Il resto */
 FOGLI.profilo = () => modulo({ titolo: 'Preferenze', v: profilo(), campi: [{ k: 'valuta', l: 'La tua moneta', t: 'scelta', o: optValute }, { k: 'preferenze', l: 'Come ti piace viaggiare?', t: 'testo', righe: 3, ph: 'Es. dormo fino a tardi, mi piace camminare, sono vegetariano', aiuto: 'L’assistente ne tiene conto.' }], salva(o) { salvaProfilo(o); avviso('Fatto'); } });
 FOGLI.chiave = () => {
-  const c = chiaveAI(), L = (u, n) => h`<a href="${u}" target="_blank" rel="noopener">${n}</a>`;
+  const c = chiaveAI();
   modulo({
-    titolo: 'Collega Claude', sotto: 'Con Claude Max o Ultra è già compreso. Con gli altri piani si paga a parte.', v: {}, bottone: 'Collega', via: c ? () => conferma('Spegnere l’assistente?', 'Tolgo la chiave da questo telefono. Viaggi e conversazioni restano.', 'Spegni', () => { togli('impostazioni', 'ai'); avviso('Assistente spento'); }) : null,
-    campi: [{ t: 'html', html: h`<ol class="passi"><li><i>1</i><span>Nelle ${L('https://claude.ai/settings/billing', 'impostazioni di Claude')} cerca i crediti API e tocca Link organization. Con gli altri piani aggiungi credito ${L('https://platform.claude.com/settings/billing', 'da qui')}.</span></li><li><i>2</i><span>Vai alle ${L('https://platform.claude.com/settings/keys', 'chiavi')}, creane una e copiala.</span></li><li><i>3</i><span>Incollala qui sotto.</span></li></ol>` }, { k: 'chiave', l: 'La tua chiave', t: 'password', req: 1, ph: 'sk-ant-…', manca: 'Incolla la chiave.', aiuto: 'Resta in questo telefono. Non darla a nessuno. Va bene anche una chiave di ChatGPT (OpenAI).' }],
+    titolo: 'Attiva l’assistente', sotto: 'È gratis e non serve la carta.', v: {}, bottone: 'Attiva gratis', via: c ? () => conferma('Spegnere l’assistente?', 'Viaggi e conversazioni restano.', 'Spegni', () => { togli('impostazioni', 'ai'); avviso('Assistente spento'); }) : null,
+    campi: [{ t: 'html', html: h`<ol class="passi"><li><i>1</i><span>Tocca «Attiva gratis»: si apre OpenRouter.</span></li><li><i>2</i><span>Entra, per esempio con Google, e autorizza Voyage.</span></li><li><i>3</i><span>Torni qui da solo e puoi scrivere.</span></li></ol><p class="nota">Hai fino a 50 richieste al giorno, e una domanda può usarne più di una. Le domande e i dati del viaggio vanno a OpenRouter e al modello che risponde, che potrebbe usarli per migliorarsi. Codici, note, foto e PDF no. Non scrivere cose private in chat.</p>` }],
+    altri: [{ k: 'chiave', l: 'Ho già una chiave', t: 'password', ph: 'sk-…', aiuto: 'Di OpenRouter, oppure di Claude o ChatGPT, che si pagano a parte. Resta in questo telefono.' }],
+    pronto: () => $('#c-chiave').addEventListener('input', e => { $('#foglio footer .verde').textContent = e.target.value ? 'Usa questa chiave' : 'Attiva gratis'; }),
     async salva(o, fd, err) {
-      const k = o.chiave.replace(/\s/g, ''); if (!/^sk-[\w-]{16,}$/.test(k) || /^sk-ant-(admin|oat)/.test(k)) { err('chiave', 'Non è la chiave giusta: comincia con sk-ant-api. Ricopiala tutta.'); return false; }
+      if (!o.chiave) { try { await attivaGratis(); } catch (e) { console.error(e); avviso('Non riesco ad aprire OpenRouter. Riprova.', null, 'attento'); } return false; }
+      const k = o.chiave.replace(/\s/g, ''); if (!/^sk-[\w-]{16,}$/.test(k) || /^sk-ant-(admin|oat)/.test(k)) { err('chiave', 'Non è la chiave giusta. Ricopiala tutta.'); return false; }
       const no = await provaChiave(k); if (no) { err('chiave', no === 'rete' ? 'Non riesco a controllarla: guarda se hai internet e riprova.' : 'Questa chiave non funziona. Creane una nuova.'); return false; }
-      salva('impostazioni', { id: 'ai', chiave: k }); avviso('Claude è collegato'); const q = rottaChat(); if (q) setTimeout(() => riprendi(q), 100);
+      chiaveSalvata(k);
     }
   });
 };

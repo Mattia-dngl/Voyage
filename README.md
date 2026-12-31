@@ -18,9 +18,9 @@ Solo nel telefono (o nel browser) di chi la usa. Non c'è un server e in questo 
 | Open-Meteo | ricerca città e meteo | nome della città, posizione, date |
 | Frankfurter | cambi | niente |
 | OpenStreetMap (mappe e Nominatim) | mappa e posizione dei luoghi | nome o indirizzo del luogo, zona vista |
-| Anthropic (Claude) oppure OpenAI, solo se attivato | assistente | domanda e dati del viaggio, senza codici, telefoni, note e file |
+| OpenRouter (gratis) e il modello che risponde, oppure Anthropic o OpenAI, solo se attivato | assistente | domanda e dati del viaggio, senza codici, telefoni, note e file |
 
-L'assistente è una chat dentro l'app. Senza chiave la domanda resta nella conversazione e parte da sola appena si collega Claude. Usa la chiave di chi usa l'app: Claude (`sk-ant-`) oppure ChatGPT (`sk-`). La chiave resta nel telefono, non entra nelle copie e non va mai scritta nel codice. Il modello si cambia in `js/ai-rete.js`.
+L'assistente è una chat dentro l'app. Senza chiave la domanda resta nella conversazione e parte da sola appena si attiva. «Attiva gratis» apre OpenRouter, dove chi usa l'app entra con il suo account e autorizza Voyage (OAuth PKCE): si usano solo modelli gratuiti, fino a 50 richieste al giorno. In alternativa si può incollare una chiave Claude (`sk-ant-`) o ChatGPT (`sk-`), a pagamento. La chiave resta nel telefono, non entra nelle copie e non va mai scritta nel codice. Il modello si cambia in `js/ai-rete.js`.
 
 ## Modificarla
 
