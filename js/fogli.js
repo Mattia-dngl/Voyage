@@ -171,12 +171,12 @@ FOGLI.profilo = () => modulo({ titolo: 'Preferenze', v: profilo(), campi: [{ k: 
 FOGLI.chiave = () => {
   const c = chiaveAI(), L = (u, n) => h`<a href="${u}" target="_blank" rel="noopener">${n}</a>`;
   modulo({
-    titolo: 'Risposte dentro l’app', sotto: 'Con Claude Max o Ultra è già compreso. Con gli altri piani si paga a parte.', v: {}, bottone: 'Attiva', via: c ? () => conferma('Spegnere l’assistente?', 'Tolgo la chiave da questo telefono. Viaggi e conversazioni restano.', 'Spegni', () => { togli('impostazioni', 'ai'); avviso('Assistente spento'); }) : null,
-    campi: [{ t: 'html', html: h`<ol class="passi"><li><i>1</i><span>Nelle ${L('https://claude.ai/settings/billing', 'impostazioni di Claude')} cerca i crediti API e tocca Link organization.</span></li><li><i>2</i><span>Vai alle ${L('https://platform.claude.com/settings/keys', 'chiavi')}, creane una e copiala.</span></li><li><i>3</i><span>Incollala qui sotto.</span></li></ol>` }, { k: 'chiave', l: 'La tua chiave', t: 'password', req: 1, ph: 'sk-ant-…', manca: 'Incolla la chiave.', aiuto: 'Resta in questo telefono. Non darla a nessuno. Va bene anche una chiave di ChatGPT (OpenAI).' }],
+    titolo: 'Collega Claude', sotto: 'Con Claude Max o Ultra è già compreso. Con gli altri piani si paga a parte.', v: {}, bottone: 'Collega', via: c ? () => conferma('Spegnere l’assistente?', 'Tolgo la chiave da questo telefono. Viaggi e conversazioni restano.', 'Spegni', () => { togli('impostazioni', 'ai'); avviso('Assistente spento'); }) : null,
+    campi: [{ t: 'html', html: h`<ol class="passi"><li><i>1</i><span>Nelle ${L('https://claude.ai/settings/billing', 'impostazioni di Claude')} cerca i crediti API e tocca Link organization. Con gli altri piani aggiungi credito ${L('https://platform.claude.com/settings/billing', 'da qui')}.</span></li><li><i>2</i><span>Vai alle ${L('https://platform.claude.com/settings/keys', 'chiavi')}, creane una e copiala.</span></li><li><i>3</i><span>Incollala qui sotto.</span></li></ol>` }, { k: 'chiave', l: 'La tua chiave', t: 'password', req: 1, ph: 'sk-ant-…', manca: 'Incolla la chiave.', aiuto: 'Resta in questo telefono. Non darla a nessuno. Va bene anche una chiave di ChatGPT (OpenAI).' }],
     async salva(o, fd, err) {
       const k = o.chiave.replace(/\s/g, ''); if (!/^sk-[\w-]{16,}$/.test(k) || /^sk-ant-(admin|oat)/.test(k)) { err('chiave', 'Non è la chiave giusta: comincia con sk-ant-api. Ricopiala tutta.'); return false; }
       const no = await provaChiave(k); if (no) { err('chiave', no === 'rete' ? 'Non riesco a controllarla: guarda se hai internet e riprova.' : 'Questa chiave non funziona. Creane una nuova.'); return false; }
-      salva('impostazioni', { id: 'ai', chiave: k }); avviso('Assistente attivo');
+      salva('impostazioni', { id: 'ai', chiave: k }); avviso('Claude è collegato'); const q = rottaChat(); if (q) setTimeout(() => riprendi(q), 100);
     }
   });
 };

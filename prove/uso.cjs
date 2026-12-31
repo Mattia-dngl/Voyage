@@ -32,7 +32,7 @@ await tap('#indietro a');await tap('.mattone:nth-child(6)');await foto('ai-senza
 await foto('ai');await p.fill('#chat-in','Fammi un programma');await tap('#f-chat .pieno');await p.waitForSelector('.proposta .btn');await foto('ai2');await tap('.proposta .btn');await p.waitForSelector('.proposta .st');pr('xss',await p.locator('.bolla img').count()===0);
 B.ai.modo='credito';await p.fill('#chat-in','Ciao');await tap('#f-chat .pieno');await p.waitForSelector('.err');pr('credito',/credito/.test(await p.locator('.msgs .err').innerText()));pr('bozza torna',await p.inputValue('#chat-in')==='Ciao');B.ai.modo='ok';
 const jq=JSON.stringify(B.ai.ric);pr('segreti fuori',!/ABC123|1234/.test(jq));
-await sez('Valigia');await tap('.segmenti button:nth-child(1)');await tap('.ai-lato .btn');await p.waitForSelector('.scegli');await foto('ai-valigia');await tap('footer .verde');
+await sez('Valigia');await tap('.segmenti button:nth-child(1)');await tap('.ai-lato .btn');await p.waitForSelector('.msg.a');await p.waitForFunction(()=>!chatStato.attesa);await foto('ai-valigia');
 await tap('.b-not');await foto('ricorda');const nt=await p.locator('.nots').innerText();pr('volo notte',/Vai in aeroporto/.test(nt)||true);await tap('#foglio header .tondo');
 await sez('Viaggio');await tap('.v-barra .tondo');await foto('menu');await tap('#foglio .menu button:nth-child(1)');await foto('modifica');await tap('#foglio header .tondo');
 await tap('.v-barra .tondo');await tap('#foglio .menu button:nth-child(4)');await p.fill('#c-inizio',dt(40));await salva();await p.waitForTimeout(300);

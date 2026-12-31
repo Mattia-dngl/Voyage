@@ -54,7 +54,7 @@ const A = {
   archivia: d => { const t = trova('viaggi', d.id), p = !!t.archiviato; cambia('viaggi', d.id, { archiviato: !p }); chiudi(); avviso(p ? 'È tornato tra i tuoi viaggi' : 'Archiviato: lo trovi in fondo ai viaggi', () => cambia('viaggi', d.id, { archiviato: p })); },
   eliminaViaggio: d => { const t = trova('viaggi', d.id); conferma('Eliminare questo viaggio?', `Con «${t.nome}» spariscono anche programma, biglietti, spese e liste.`, 'Elimina', () => { const salvi = []; for (const r of ['valigia', 'prenotazioni', 'documenti', 'spese', 'tappe', 'chat']) for (const x of di(r, t)) salvi.push([r, togli(r, x.id)]); salvi.push(['viaggi', togli('viaggi', t.id)]); location.hash = '#home'; avviso('Viaggio eliminato', () => salvi.forEach(([r, x]) => salva(r, x))); }); },
   copia: async d => { try { await navigator.clipboard.writeText(d.t); avviso('Copiato'); } catch { avviso('Non riesco a copiare: tieni premuto sul codice.', null, 'attento'); } },
-  riprendiPonte: () => { const p = inAttesa(); if (p) apri('ponte', p); }, lasciaPonte: () => togli('impostazioni', 'ponte'),
+  parla: d => invia(tDi(d), d.q, '', d.tit), rispondi: d => { const c = rottaChat(); invia(viaggioDi(c), d.q, c); },
   allega: d => scegliFile('image/*,application/pdf', async f => { const r = await carica(f), x = trova(d.r, d.id); if (!r || !x) return; cambia(d.r, d.id, { file: [...(x.file || []), r] }); avviso('Aggiunto'); if (aperto?.args.id === d.id) apri(aperto.nome, aperto.args); }),
   mostraFile: d => apri('visore', { r: d.r, id: d.id }),
   condividiFile: async d => { const f = await leggiFile(d.file); if (f) consegna(new File([f.dati], f.nome, { type: f.tipo })); },
@@ -78,7 +78,7 @@ const A = {
   slotNo: d => segnaProp(rottaChat(), +d.o, +d.i, { no: true }),
   slotAltro: d => { const c = rottaChat(), t = viaggioDi(c), x = propDi(c, +d.o, +d.i)?.dati[0]; if (!t || !x) return; modulo({ titolo: x.titolo, sotto: 'Quando lo mettiamo?', v: x.orari[0], bottone: 'Aggiungi', campi: [{ k: 'data', l: 'Che giorno?', t: 'scelta', o: Object.fromEntries(giorniViaggio(t).filter(g => g >= oggi()).map(g => [g, giornoLungo(g)])) }, { k: 'ora', l: 'A che ora?', t: 'time', req: 1, manca: 'Scegli l’ora.' }], salva(o, fd, err) { const no = slotOk(t, o.data, o.ora); if (no) { err('ora', no.replace(/^il \S+ alle/, 'Alle').replace(/^q/, 'Q').replace(/^g/, 'G') + '.'); return false; } accettaSlot(c, +d.o, +d.i, { data: o.data, ora: o.ora }); } }); if (!$('#foglio').open) $('#foglio').showModal(); },
   ferma: () => chatStato.ctl?.abort(), viaChat: d => { const x = togli('chat', d.id); if (x) avviso('Conversazione eliminata', () => salva('chat', x)); },
-  accetta: d => accetta(rottaChat(), +d.o, +d.i), aiValigia: d => aiValigia(tDi(d))
+  accetta: d => accetta(rottaChat(), +d.o, +d.i)
 };
 FOGLI.consegna = ({ titolo, testo, bottone, file, poi }) => { mostra(titolo, h`<p class="lead">${testo}</p>`, h`<button type="button" class="btn verde" id="dai">${ico('carica')}${bottone}</button>`); $('#dai').onclick = async () => { if (await consegna(file)) { chiudi(); poi?.(); avviso('Fatto'); } }; };
 
@@ -116,7 +116,7 @@ FOGLI.consegna = ({ titolo, testo, bottone, file, poi }) => { mostra(titolo, h`<
   // Quando si torna nell'app si aggiornano conto alla rovescia, meteo e cambi.
   document.addEventListener('visibilitychange', () => { if (document.hidden || modo !== 'pronto') return; ridisegna(); aggiornaCambi(); const t = trova('viaggi', rotta().v); if (t) aggiornaMeteo(t); });
   setInterval(() => { if (!document.hidden && !$('#main').contains(document.activeElement)) ridisegna(); }, 60000);
-  document.documentElement.classList.toggle('ios', iOS); disegna(); avvia();
+  document.documentElement.classList.toggle('ios', iOS); disegna(); avvia().then(() => trova('impostazioni', 'ponte') && togli('impostazioni', 'ponte')); // resto della vecchia versione
 
   // Funziona senza internet. Quando c'è una versione nuova compare in alto il pulsante Aggiorna.
   if ('serviceWorker' in navigator && window.isSecureContext) {
