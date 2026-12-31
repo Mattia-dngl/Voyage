@@ -68,7 +68,7 @@ const vaiChat = (v, id) => { location.hash = v ? `#v-${v}-assistente-${id}` : '#
 function salvaMsg(id, v, m) { const c = trova('chat', id); return salva('chat', { id, v: v || '', titolo: taglia(m.t.replace(/\s+/g, ' '), 70), ...c, quando: Date.now(), msgs: [...(c?.msgs || []), m].slice(-60) }); }
 // id vuoto: comincia una conversazione nuova.
 async function invia(t, testo, id, titolo) {
-  testo = testo.trim(); if (!testo) return; if (!chiaveAI()) return apri('chiave');
+  testo = testo.trim(); if (!testo) return; if (!chiaveAI()) return apri('ponte', { v: t?.id || '', q: testo, c: id || '', titolo: titolo || '' });
   if (chatStato.attesa) return avviso('Sto ancora rispondendo a un’altra domanda. Aspetta un attimo.', null, 'info');
   const v = t?.id || '', nuova = !id; if (nuova) id = nuovoId();
   const prop = [], prima = messaggi(id).filter(m => m.t).slice(-16).map(m => ({ role: m.r === 'u' ? 'user' : 'assistant', content: m.t })); while (prima[0]?.role === 'assistant') prima.shift();
@@ -125,7 +125,6 @@ function accetta(c, o, i) {
   if (p.tipo === 'spostamenti') { const pr = p.dati.map(x => trova('tappe', x.id)).filter(Boolean); p.dati.forEach(x => cambia('tappe', x.id, { data: x.data, ora: x.ora })); annulla = () => pr.forEach(x => cambia('tappe', x.id, { data: x.data, ora: x.ora })); }
   segna(true); avviso('Fatto', () => { annulla(); segna(false); });
 }
-const senzaChiave = t => h`<div class="card pad ai-spenta"><h2>Parla con Claude</h2><p>Crea il programma, consiglia posti e li aggiunge quando dici di sì. Serve una tua chiave: si paga solo quello che usi.</p><button class="btn verde" data-a="apri" data-f="chiave">${ico('stelle')}Attiva Claude</button><hr><h3>Hai già l’app di Claude?</h3><p>${t ? 'Copio io i dati del viaggio: apri Claude, incolla e fai la tua domanda. Quello che ti consiglia, poi, lo aggiungi tu.' : 'Apri Claude e fai lì la tua domanda.'}</p>${t ? h`<button class="btn chiaro" data-a="copiaContesto" data-v="${t.id}">${ico('copia')}Copia i dati del viaggio</button>` : ''}<a class="btn chiaro" href="https://claude.ai/new" target="_blank" rel="noopener">${ico('web')}Apri Claude</a></div>`;
 const IDEE = [['Crea il programma', 'cal', ''], ['Dove mangio?', 'cibo', 'Consigliami dove mangiare vicino alle cose che ho in programma.'], ['E se piove?', 'pioggia', 'Dammi un’alternativa al coperto in caso di pioggia.'], ['Spendo troppo?', 'monete', 'Sto spendendo troppo? Dimmi dove posso risparmiare.']];
 const idee = t => t ? h`<div class="chips">${IDEE.map(([n, i, q]) => q ? h`<button data-a="chiedi" data-v="${t.id}" data-q="${q}">${ico(i)}${n}</button>` : h`<button data-a="apri" data-f="creaProgramma" data-v="${t.id}">${ico(i)}${n}</button>`)}</div>` : '';
 const scriviChat = (v, id, at) => { const k = id || 'nuova'; return h`<form id="f-chat" data-v="${v}" data-c="${id}"><textarea id="chat-in" data-k="${k}" rows="1" aria-label="La tua domanda" placeholder="Scrivi la tua domanda">${chatStato.bozza[k] || ''}</textarea>${at ? h`<button type="button" class="tondo pieno" data-a="ferma" aria-label="Ferma">${ico('stop')}</button>` : h`<button class="tondo pieno" aria-label="Invia">${ico('invia')}</button>`}</form>`; };
@@ -134,12 +133,11 @@ const elencoChat = (tit, l) => l.length ? h`<section><div class="titolo"><h2>${t
 
 // La pagina dell'assistente: si scrive in alto, sotto ci sono le conversazioni già fatte.
 function paginaAssistente(t) {
-  if (!chiaveAI() && !conversazioni(t ? t.id : undefined).length) return h`<div class="chat">${t ? '' : h`<h1>Assistente</h1>`}${senzaChiave(t)}</div>`;
   const vivi = ordinati().filter(x => ['futuro', 'corso'].includes(statoViaggio(x))); if (chatStato.v === undefined || (chatStato.v && !vivi.some(x => x.id === chatStato.v))) chatStato.v = prossimo()?.id || '';
   const su = t || (chatStato.v ? trova('viaggi', chatStato.v) : null), v = su?.id || '';
-  return h`<div class="chat">${t ? '' : h`<h1>Assistente</h1>`}${chiaveAI() ? h`<div class="card pad nuova-chat"><div class="chat-testa"><img src="img/robot.jpg" alt=""><h2>${su ? `Cosa facciamo a ${su.destinazione}?` : 'Dove ti piacerebbe andare?'}</h2></div>
+  return h`<div class="chat">${t ? '' : h`<h1>Assistente</h1>`}${cartaPonte(t)}<div class="card pad nuova-chat"><div class="chat-testa"><img src="img/robot.jpg" alt=""><h2>${su ? `Cosa facciamo a ${su.destinazione}?` : 'Dove ti piacerebbe andare?'}</h2></div>
   ${!t && vivi.length ? h`<div class="pillole" role="group" aria-label="Di quale viaggio parliamo?">${[...vivi.map(x => [x.id, x.nome]), ['', 'Un’altra idea']].map(([k, n]) => h`<button type="button" aria-pressed="${v === k}" data-a="sceglieChat" data-k="${k}"><span>${n}</span></button>`)}</div>` : ''}
-  ${scriviChat(v, '', false)}${idee(su)}</div>` : senzaChiave(t)}
+  ${scriviChat(v, '', false)}${idee(su)}${chiaveAI() ? '' : h`<p class="nota">Risponde l’app di Claude, con il tuo abbonamento.</p>`}</div>
   ${t ? elencoChat('Conversazioni', conversazioni(t.id)) : h`${ordinati().map(x => elencoChat(x.nome, conversazioni(x.id)))}${elencoChat('Altre idee', conversazioni(''))}`}</div>`;
 }
 function vistaChat(t, id) {
@@ -148,14 +146,14 @@ function vistaChat(t, id) {
   return h`<div class="chat">${t ? '' : h`<div class="chat-testa"><h1>Assistente</h1>${S.viaggi.length ? h`<button class="btn chiaro mini" data-a="apri" data-f="collegaChat" data-id="${id}">${ico('valigia')}Collega a un viaggio</button>` : ''}</div>`}
   <div class="msgs">${c.msgs.map(m => h`<div class="msg ${m.r}"><div>${m.t && h`<div class="bolla">${m.r === 'a' ? md(m.t) : m.t}</div>`}${(m.prop || []).map((p, i) => cardProposta(t, m, p, i))}${m.fonti?.length ? h`<p class="fonti">Fonti: ${m.fonti.map((f, i) => h`${i ? ' · ' : ''}<a href="${linkFuori(f.url)}" target="_blank" rel="noopener">${f.title || f.url}</a>`)}</p>` : ''}</div></div>`)}
   ${at ? h`<div class="msg a"><div><div class="bolla" id="parziale">${chatStato.parziale ? md(chatStato.parziale) : h`<span class="puntini" role="status" aria-label="Sto pensando"><i></i><i></i><i></i></span>`}</div></div></div>` : ''}${chatStato.err && chatStato.errDi === id ? h`<p class="err" role="alert">${chatStato.err}</p>` : ''}</div>
-  ${chiaveAI() ? h`<div class="scrivi">${scriviChat(t?.id || '', id, at)}</div>` : senzaChiave(t)}</div>`;
+  ${cartaPonte(t, id)}<div class="scrivi">${scriviChat(t?.id || '', id, at)}</div></div>`;
 }
 V.assistente = t => { const c = rottaChat(); return c ? vistaChat(t, c) : paginaAssistente(t); };
 VISTE.assistente = () => V.assistente(null);
 
 FOGLI.collegaChat = ({ id }) => mostra('Di quale viaggio parla?', h`<div class="menu">${ordinati().map(t => h`<button data-a="collegaA" data-id="${id}" data-v="${t.id}">${ico('valigia')}<span>${t.nome}<small>${periodo(t.inizio, t.fine)}</small></span></button>`)}</div>`, null, 'La trovi poi tra le sue conversazioni.');
 FOGLI.creaProgramma = ({ v }) => {
-  const t = trova('viaggi', v); if (!chiaveAI()) return FOGLI.chiave({});
+  const t = trova('viaggi', v);
   modulo({ titolo: 'Crea il programma', sotto: 'Claude lo prepara, tu decidi se tenerlo.'.replace('Claude', nomeAI()), v: { ritmo: 'normale', piace: [] }, bottone: 'Crea', campi: [{ k: 'ritmo', l: 'Come lo vuoi?', t: 'pillole', o: { tranquillo: 'Tranquillo', normale: 'Normale', pieno: 'Pieno di cose' } }, { k: 'piace', l: 'Cosa ti piace?', t: 'piu', o: Object.fromEntries(['Musei', 'Mangiare bene', 'Natura', 'Passeggiare', 'Negozi', 'Sera e locali', 'Mare e relax', 'Cose per bambini'].map(x => [x, x])) }, { k: 'altro', l: 'Vuoi dirmi altro?', t: 'testo', righe: 2, facolt: 1, ph: 'Es. voglio vedere la Tour Eiffel di sera' }],
     salva(o) { const q = `Crea il programma del viaggio, giorno per giorno. Ritmo: ${o.ritmo}.${o.piace.length ? ` Mi piace: ${o.piace.join(', ').toLowerCase()}.` : ''}${o.altro ? ' ' + o.altro : ''} Tieni quello che c’è già.`; setTimeout(() => invia(t, q, '', 'Il programma'), 80); } });
 };
@@ -165,3 +163,53 @@ async function aiValigia(t) {
   try { await chiediAI({ istruzioni: regoleViaggio(t, ''), input: [{ role: 'user', content: 'Suggerisci da 4 a 10 cose utili che mancano in valigia per clima, durata e programma. Non ripetere quelle che ci sono già, anche se scritte in un altro modo. Se non manca niente, metti solo quelle davvero utili. Usa lo strumento proponi_liste.' }], strumenti: strumentiViaggio(t, prop), forza: 'proponi_liste' }); if (!prop.length) return avviso('Non manca niente'); apri('scegliVoci', { v: t.id, voci: prop[0].dati }); }
   catch (e) { console.error(e); avviso(errAI(e), null, 'attento'); }
 }
+
+/* Senza chiave: la domanda si copia nell'app di Claude e la risposta si incolla qui. Usa l'abbonamento, non costa altro. */
+const inAttesa = () => trova('impostazioni', 'ponte');
+const cartaPonte = (t, c) => { const p = inAttesa(); return p && !chiaveAI() && (c ? p.c === c : !t || p.v === t.id) ? h`<div class="card pad ponte"><h3>Hai la risposta di Claude?</h3><p class="muto">${p.q}</p><button class="btn verde" data-a="riprendiPonte">${ico('copia')}Continua</button><button class="btn testo" data-a="lasciaPonte">Lascia perdere</button></div>` : ''; };
+function domandaPonte(t, q, c) {
+  const st = (t ? strumentiViaggio(t, []) : strumentiGenerali([])).filter(x => x.name !== 'aggiungi_al_programma').map(x => ({ strumento: x.name, a_cosa_serve: x.description, dati: x.parameters }));
+  const prima = messaggi(c).filter(m => m.t).slice(-6).map(m => `${m.r === 'u' ? 'Io' : 'Tu'}: ${taglia(m.t, 600)}`).join('\n');
+  return `${q}
+
+---
+Da qui in poi sono istruzioni preparate dalla mia app Voyage.
+${(t ? regoleViaggio(t, c) : regoleGenerali()).replace(/^Se l'utente concorda a parole.*$/m, "Se concordo a parole un giorno e un'ora, usa proponi_tappe con quella sola cosa.")}${prima ? '\n\nCOSA CI SIAMO DETTI PRIMA:\n' + prima : ''}
+
+COME USARE GLI STRUMENTI: non puoi chiamarli davvero. Prima rispondi normalmente. Poi, solo se proponi qualcosa da aggiungere, chiudi il messaggio con un unico blocco di codice JSON fatto così, che copierò nell'app:
+{"voyage":[{"strumento":"nome","dati":{}}]}
+Strumenti: ${JSON.stringify(st)}`;
+}
+// Trova nella risposta incollata il blocco per l'app. Il resto è il testo da leggere.
+function leggiPonte(x) {
+  const k = x.search(/\{\s*["“”]voyage["“”]\s*:/); if (k < 0) return { testo: x.trim(), azioni: [] };
+  let n = 0, str = false, f = -1;
+  for (let i = k; i < x.length; i++) { const c = x[i]; if (str) { if (c === '\\') i++; else if (c === '"') str = false; } else if (c === '"') str = true; else if (c === '{') n++; else if (c === '}' && !--n) { f = i + 1; break; } }
+  const pezzo = f > 0 ? x.slice(k, f) : x.slice(k), testo = (x.slice(0, k).replace(/```[\w-]*\s*$/, '') + (f > 0 ? x.slice(f).replace(/^\s*```/, '') : '')).trim();
+  for (const y of [pezzo, pezzo.replace(/[“”]/g, '"')]) try { return { testo, azioni: arr(JSON.parse(y).voyage) }; } catch {}
+  return { testo, azioni: [], rotto: true };
+}
+FOGLI.ponte = ({ v, q, c = '', titolo = '' }) => {
+  const t = v ? trova('viaggi', v) : null, testo = domandaPonte(t, q, c); 
+  modulo({
+    titolo: 'Chiedi a Claude', sotto: 'Usa il tuo abbonamento, senza pagare altro.', v: {}, bottone: 'Incolla la risposta',
+    campi: [{ t: 'html', html: h`<ol class="passi"><li><i>1</i><span>Copia la domanda e apri Claude.<a class="btn blu" id="apri-claude" href="https://claude.ai/new" target="_blank" rel="noopener">${ico('copia')}Copia e apri Claude</a></span></li><li><i>2</i><span>In Claude incolla e invia.</span></li><li><i>3</i><span>Quando ha finito, tocca Copia sotto la sua risposta e torna qui.</span></li></ol>` }, { k: 'risposta', l: 'La risposta di Claude', t: 'testo', righe: 2, ph: 'Tocca il pulsante verde, oppure incolla qui' }],
+    pronto: () => $('#apri-claude').addEventListener('click', () => {
+      salva('impostazioni', { id: 'ponte', v, q, c, titolo }); chatStato.bozza[c || 'nuova'] = '';
+      navigator.clipboard.writeText(testo).catch(() => avviso('Non riesco a copiare la domanda', null, 'attento'));
+    }),
+    async salva(o, fd, err) {
+      let x = o.risposta; if (!x) try { x = (await navigator.clipboard.readText()).trim(); } catch {}
+      if (!x) { err('risposta', 'Tieni premuto qui e scegli Incolla.'); return false; }
+      if (x.includes('istruzioni preparate dalla mia app Voyage')) { err('risposta', 'Questa è la domanda. Copia la risposta di Claude e riprova.'); return false; }
+      const l = leggiPonte(x); if (l.rotto) { err('risposta', 'La risposta è copiata a metà. Copiala tutta e riprova.'); return false; }
+      if (v && !trova('viaggi', v)) { err('risposta', 'Questo viaggio non c’è più.'); return false; }
+      const prop = [], st = t ? strumentiViaggio(t, prop) : strumentiGenerali(prop); let saltate = 0;
+      for (const a of l.azioni) try { const s = a?.strumento !== 'aggiungi_al_programma' && st.find(y => y.name === a?.strumento); if (!s) throw new Error('strumento sconosciuto'); s.esegui(a.dati || {}); } catch { saltate++; }
+      const id = c && trova('chat', c) ? c : nuovoId(), ora = Date.now();
+      salvaMsg(id, v, { r: 'u', t: q, o: ora }); if (id !== c && titolo) cambia('chat', id, { titolo });
+      salvaMsg(id, v, { r: 'a', t: (l.testo || 'Ecco qui.') + (saltate ? '\n\n(Una parte non andava bene con i giorni o gli orari del viaggio e l’ho lasciata fuori.)' : ''), o: ora + 1, prop });
+      chatStato.bozza[c || 'nuova'] = ''; togli('impostazioni', 'ponte'); setTimeout(() => { vaiChat(v, id); scendi(true); });
+    }
+  });
+};

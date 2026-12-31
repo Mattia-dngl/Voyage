@@ -20,7 +20,7 @@ Solo nel telefono (o nel browser) di chi la usa. Non c'è un server e in questo 
 | OpenStreetMap (mappe e Nominatim) | mappa e posizione dei luoghi | nome o indirizzo del luogo, zona vista |
 | Anthropic (Claude) oppure OpenAI, solo se attivato | assistente | domanda e dati del viaggio, senza codici, telefoni, note e file |
 
-L'assistente usa la chiave di chi usa l'app: Claude (`sk-ant-`) oppure ChatGPT (`sk-`). La chiave resta nel telefono, non entra nelle copie e non va mai scritta nel codice. Il modello si cambia in `js/ai-rete.js`.
+Senza chiave l'app prepara la domanda da incollare nell'app di Claude, e la risposta incollata diventa proposte da accettare. Con una chiave risponde direttamente: usa la chiave di chi usa l'app: Claude (`sk-ant-`) oppure ChatGPT (`sk-`). La chiave resta nel telefono, non entra nelle copie e non va mai scritta nel codice. Il modello si cambia in `js/ai-rete.js`.
 
 ## Modificarla
 

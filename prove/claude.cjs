@@ -9,9 +9,9 @@ await p.goto(U);await p.waitForSelector('.eroe');
 // conversazione vecchia (una per viaggio) da convertire
 await tap('.eroe .btn');await p.fill('#c-destinazione','Par');await tap('.citta button');await p.fill('#c-inizio',dt(5));await p.fill('#c-fine',dt(8));await salva();await p.waitForSelector('.mattoni');const vid=await p.evaluate(()=>rotta().v);
 await p.evaluate(v=>{salva('chat',{id:v,msgs:[{r:'u',t:'Vecchia domanda',o:1767000000000},{r:'a',t:'Vecchia risposta',o:1767000001000}]});},vid);await p.waitForTimeout(300);await p.reload();await p.waitForSelector('.mattoni');
-await p.goto(U+'#v-'+vid+'-programma');await tap('.ai-lato .btn');pr('senza chiave chiede la chiave',/Attiva Claude/.test(await p.locator('#foglio').innerText()));await foto('chiave');
+await p.goto(U+'#v-'+vid+'-programma');await p.goto(U+'#impostazioni');await tap('[data-f=chiave]');await foto('chiave');
 await p.fill('#c-chiave','sk-ant-api03-cattiva000000000000');await tap('footer .verde');await p.waitForFunction(()=>document.querySelector('#c-chiave-err')?.innerText);pr('401',/non funziona/.test(await p.locator('#c-chiave-err').innerText()));
-await p.fill('#c-chiave','sk-ant-api03-buona0000000000000000');await salva();
+await p.fill('#c-chiave','sk-ant-api03-buona0000000000000000');await salva();await p.goto(U+'#v-'+vid+'-programma');
 await tap('.ai-lato .btn');await foto('crea');
 R.rispondi=(q,n)=>q.messages.at(-1).content[0]?.type==='tool_result'?{blocchi:[X('Ecco il programma.')],stop:'end_turn'}:{blocchi:[{type:'thinking',thinking:'',signature:'x'},T('proponi_tappe',{tappe:[{titolo:'Louvre',tipo:'attrazione',data:dt(6),ora:'10:00'},{titolo:'Senna',tipo:'esperienza',data:dt(7),ora:'17:00'}]})],stop:'tool_use'};
 await tap('#foglio label:has-text("Musei")');await salva();await p.waitForSelector('.proposta');await fine();await foto('programma');

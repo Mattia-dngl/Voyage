@@ -156,3 +156,5 @@ h3>.bollo{width:36px;height:36px;border-radius:12px}h3:has(>.bollo){display:flex
 .mov .m .sopra{flex:none}
 #novita{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:12px 12px 12px 18px;border-radius:20px;background:#fff;box-shadow:var(--ombra,0 6px 20px rgba(20,33,75,.1))}#novita[hidden]{display:none}#novita b{display:block}#novita span{font-size:14px;line-height:1.35}#novita .btn{flex:none;width:auto;margin:0}
 body:has(.scrivi) #avviso{bottom:auto;top:calc(72px + env(safe-area-inset-top))}
+.passi span .btn{margin-top:10px}.ponte{display:grid;gap:10px}.ponte .btn{margin:0}
+.passi span a.btn{text-decoration:none;color:#fff;font-weight:700}.passi span a.btn svg{color:#fff;stroke:currentColor}
