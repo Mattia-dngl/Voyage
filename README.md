@@ -1,0 +1,33 @@
+# Voyage
+
+App per organizzare i viaggi: programma, valigia, biglietti, spese, informazioni utili e un assistente facoltativo. È una pagina web che si installa sul telefono e funziona anche senza internet.
+
+## Dove stanno i dati
+
+Solo nel telefono (o nel browser) di chi la usa. Non c'è un server e in questo repository non c'è nessun dato personale. Le foto e i PDF dei biglietti vengono copiati nella memoria dell'app e non vengono caricati da nessuna parte. Chi cambia telefono usa **Impostazioni, Salva una copia** e poi **Riprendi una copia**.
+
+## Installarla
+
+- **iPhone:** apri l'indirizzo con Safari, tocca Condividi, poi «Aggiungi alla schermata Home». Usa sempre l'app dalla sua icona.
+- **Android e computer:** dal menu del browser scegli «Installa app».
+
+## Servizi esterni
+
+| Servizio | A cosa serve | Cosa riceve |
+| --- | --- | --- |
+| Open-Meteo | ricerca città e meteo | nome della città, posizione, date |
+| Frankfurter | cambi | niente |
+| OpenStreetMap (mappe e Nominatim) | mappa e posizione dei luoghi | nome o indirizzo del luogo, zona vista |
+| OpenAI, solo se attivato | assistente | domanda e dati del viaggio, senza codici, telefoni, note e file |
+
+L'assistente usa la chiave OpenAI di chi usa l'app. La chiave resta nel telefono, non entra nelle copie e non va mai scritta nel codice. Il modello si cambia in `js/ai.js`.
+
+## Modificarla
+
+HTML, CSS e JavaScript senza compilazione. Dopo ogni modifica lancia `node strumenti/versione.mjs`, che aggiorna la versione in `sw.js`: senza questo passo i telefoni continuano a usare la versione vecchia. Per provarla in locale basta un server statico, per esempio `python3 -m http.server`.
+
+In `prove/` ci sono le prove automatiche con Playwright, che usano servizi finti (i percorsi in cima ai file vanno adattati).
+
+## Licenze di terzi
+
+Leaflet, PDF.js, Figtree in `licenze/`; icone Lucide (ISC). Mappe © OpenStreetMap contributors.

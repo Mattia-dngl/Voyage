@@ -1,0 +1,25 @@
+const pw=require('/opt/node-tools/node_modules/playwright'),http=require('http'),fs=require('fs'),path=require('path');
+const R=path.join(__dirname,'..'),T={html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',png:'image/png',jpg:'image/jpeg',woff2:'font/woff2',webmanifest:'application/manifest+json',wasm:'application/wasm'};
+exports.server=()=>new Promise(ok=>{const s=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]).replace(/^\/voyage\//,'/');if(p.endsWith('/'))p+='index.html';const f=path.join(R,p);if(!f.startsWith(R)||!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[f.split('.').pop()]||'application/octet-stream'});fs.createReadStream(f).pipe(r)});s.listen(0,()=>ok([s,`http://localhost:${s.address().port}/voyage/`]))});
+const CITTA=[{name:'Parigi',country_code:'FR',country:'Francia',admin1:'Île-de-France',latitude:48.8534,longitude:2.3488,timezone:'Europe/Paris'},{name:'Parigi',country_code:'US',country:'Stati Uniti',admin1:'Texas',latitude:33.66,longitude:-95.55,timezone:'America/Chicago'},{name:'Londra',country_code:'GB',country:'Regno Unito',admin1:'Inghilterra',latitude:51.5,longitude:-.12,timezone:'Europe/London'},{name:'Lisbona',country_code:'PT',country:'Portogallo',admin1:'Lisbona',latitude:38.72,longitude:-9.13,timezone:'Europe/Lisbon'}];
+const J=(r,b,s=200)=>r.fulfill({status:s,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(b)});
+exports.log=[];exports.ai={modo:'ok',ric:[]};
+exports.finti=async c=>{
+ await c.route(/geocoding-api/,r=>{const q=new URL(r.request().url()).searchParams.get('name').toLowerCase();J(r,{results:CITTA.filter(x=>x.name.toLowerCase().startsWith(q))})});
+ await c.route(/\/\/api\.open-meteo/,r=>{const u=new URL(r.request().url()).searchParams,a=u.get('start_date'),b=u.get('end_date'),t=[];for(let d=new Date(a+'T12:00Z');d<=new Date(b+'T13:00Z');d.setDate(d.getDate()+1))t.push(d.toISOString().slice(0,10));J(r,{timezone:'Europe/Paris',daily:{time:t,weather_code:t.map((_,i)=>[0,3,61,71][i%4]),temperature_2m_max:t.map((_,i)=>9+i%4),temperature_2m_min:t.map(()=>3),precipitation_probability_max:t.map((_,i)=>i*20%100)}})});
+ await c.route(/frankfurter/,r=>J(r,{base:'EUR',rates:{USD:1.1,GBP:.85}}));
+ let n=0;await c.route(/nominatim/,r=>{exports.log.push(r.request().url());n++;J(r,[{lat:String(48.85+n*.012),lon:String(2.3+(n%3)*.03)}])});
+ const px=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64');
+ await c.route(/tile\.openstreetmap/,r=>r.fulfill({contentType:'image/png',body:px}));
+ await c.route(/api\.openai\.com/,r=>{const q=r.request();if(q.method()==='OPTIONS')return r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}});
+  if(/models/.test(q.url()))return J(r,{data:[]},/cattiva/.test(q.headers().authorization)?401:200);
+  const b=q.postDataJSON();exports.ai.ric.push(b);if(exports.ai.modo==='credito')return J(r,{error:{code:'insufficient_quota'}},429);
+  const ev=[],fin=b.input.some(x=>x.type==='function_call_output'),nomi=b.tools.map(t=>t.name);let out;
+  const day=(b.instructions.match(/"dal":"([\d-]+)"/)||[])[1];
+  if(b.tool_choice?.name)out=[{type:'function_call',call_id:'c1',name:'proponi_liste',arguments:JSON.stringify({voci:[{nome:'Tappi per le orecchie',lista:'valigia',perche:'in aereo'}]})}];
+  else if(!fin&&/programma|viaggio|meta/i.test(b.input.at(-1).content))out=[{type:'reasoning',id:'r1',encrypted_content:'x'},{type:'function_call',call_id:'c1',name:nomi[0],arguments:JSON.stringify(nomi[0]==='proponi_tappe'?{tappe:[{titolo:'Museo d’Orsay',tipo:'attrazione',data:day,ora:'10:00',indirizzo:'Quai'},{titolo:'Fuori data',tipo:'altro',data:'2020-01-01',ora:''}]}:{viaggi:[{destinazione:'Lisbona',paese:'Portogallo',perche:'Mite e bella a piedi.',giorni:4,costo:'circa 400 €'}]})}];
+  else out=[{type:'message',content:[{type:'output_text',text:'Ecco **un consiglio**:\n- uno\n- <img src=x onerror=alert(1)>',annotations:[{type:'url_citation',url:'https://example.com/a',title:'Fonte'}]}]}];
+  if(out[0].type==='message')for(const p of out[0].content[0].text.match(/.{1,9}/gs))ev.push({type:'response.output_text.delta',delta:p});ev.push({type:'response.completed',response:{status:'completed',output:out}});
+  r.fulfill({status:200,contentType:'text/event-stream',headers:{'access-control-allow-origin':'*'},body:ev.map(e=>`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join('')})});
+};
+exports.pw=pw;
