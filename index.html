@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8"><title>Voyage, i miei viaggi</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' 'wasm-unsafe-eval';style-src 'self' 'unsafe-inline';img-src 'self' blob: data: https://tile.openstreetmap.org;font-src 'self' data:;connect-src 'self' https://api.openai.com https://geocoding-api.open-meteo.com https://api.open-meteo.com https://api.frankfurter.dev https://nominatim.openstreetmap.org;object-src 'none';base-uri 'none';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' 'wasm-unsafe-eval';style-src 'self' 'unsafe-inline';img-src 'self' blob: data: https://tile.openstreetmap.org;font-src 'self' data:;connect-src 'self' https://api.anthropic.com https://api.openai.com https://geocoding-api.open-meteo.com https://api.open-meteo.com https://api.frankfurter.dev https://nominatim.openstreetmap.org;object-src 'none';base-uri 'none';form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex"><meta name="format-detection" content="telephone=no">
 <meta name="description" content="Tutti i tuoi viaggi in un posto solo: programma, valigia, biglietti e spese.">
 <meta name="theme-color" content="#d9eafb"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Voyage">
@@ -11,10 +11,11 @@
 <a class="salta" href="#main">Vai al contenuto</a>
 <aside id="lato"><a class="logo" href="#home"><svg viewBox="0 0 48 40" aria-hidden="true"><path fill="#5fb4ea" d="M2 17 46 2 20 24z"/><path fill="#2f86cf" d="M46 2 32 36 20 24z"/><path fill="#1d5f9f" d="m20 24-3 12 8-7z"/></svg>Voyage</a><nav id="nav" aria-label="Menu"></nav></aside>
 <div id="corpo"><header id="alto"><a class="logo" href="#home" aria-label="Voyage, tutti i viaggi"><svg viewBox="0 0 48 40" aria-hidden="true"><path fill="#5fb4ea" d="M2 17 46 2 20 24z"/><path fill="#2f86cf" d="M46 2 32 36 20 24z"/><path fill="#1d5f9f" d="m20 24-3 12 8-7z"/></svg>Voyage</a><div id="indietro"></div><button class="tondo b-not" type="button" data-a="apri" data-f="notifiche" aria-label="Da ricordare" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.27 21a2 2 0 0 0 3.46 0M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/></svg></button></header>
+<div id="novita" role="status" hidden><span><b>C’è una versione nuova</b>I tuoi viaggi restano qui.</span><button class="btn verde mini" type="button" data-a="aggiornaApp">Aggiorna</button></div>
 <main id="main" tabindex="-1"></main></div>
 <nav id="nav-giu" aria-label="Menu"></nav>
 <dialog id="foglio" aria-labelledby="f-tit"><div id="f-dentro"></div></dialog>
 <div id="avviso" role="status"></div><input type="file" id="file" hidden>
 <noscript>Per usare Voyage attiva JavaScript.</noscript>
-<script src="lib/leaflet.js"></script><script src="js/icone.js"></script><script src="js/costanti.js"></script><script src="js/calcoli.js"></script><script src="js/stato.js"></script><script src="js/servizi.js"></script><script src="js/ui.js"></script><script src="js/mappa.js"></script><script src="js/viaggio.js"></script><script src="js/viste.js"></script><script src="js/fogli.js"></script><script src="js/visore.js"></script><script src="js/ai.js"></script><script src="js/app.js"></script>
+<script src="lib/leaflet.js"></script><script src="js/icone.js"></script><script src="js/costanti.js"></script><script src="js/calcoli.js"></script><script src="js/stato.js"></script><script src="js/servizi.js"></script><script src="js/ui.js"></script><script src="js/mappa.js"></script><script src="js/viaggio.js"></script><script src="js/viste.js"></script><script src="js/fogli.js"></script><script src="js/visore.js"></script><script src="js/ai-rete.js"></script><script src="js/ai.js"></script><script src="js/app.js"></script>
 </body></html>

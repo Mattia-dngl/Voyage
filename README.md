@@ -18,9 +18,9 @@ Solo nel telefono (o nel browser) di chi la usa. Non c'è un server e in questo 
 | Open-Meteo | ricerca città e meteo | nome della città, posizione, date |
 | Frankfurter | cambi | niente |
 | OpenStreetMap (mappe e Nominatim) | mappa e posizione dei luoghi | nome o indirizzo del luogo, zona vista |
-| OpenAI, solo se attivato | assistente | domanda e dati del viaggio, senza codici, telefoni, note e file |
+| Anthropic (Claude) oppure OpenAI, solo se attivato | assistente | domanda e dati del viaggio, senza codici, telefoni, note e file |
 
-L'assistente usa la chiave OpenAI di chi usa l'app. La chiave resta nel telefono, non entra nelle copie e non va mai scritta nel codice. Il modello si cambia in `js/ai.js`.
+L'assistente usa la chiave di chi usa l'app: Claude (`sk-ant-`) oppure ChatGPT (`sk-`). La chiave resta nel telefono, non entra nelle copie e non va mai scritta nel codice. Il modello si cambia in `js/ai-rete.js`.
 
 ## Modificarla
 
@@ -30,4 +30,6 @@ In `prove/` ci sono le prove automatiche con Playwright, che usano servizi finti
 
 ## Licenze di terzi
 
-Leaflet, PDF.js, Figtree in `licenze/`; icone Lucide (ISC). Mappe © OpenStreetMap contributors.
+Leaflet, PDF.js, Figtree e la libreria di Anthropic in `licenze/`; icone Lucide (ISC). Mappe © OpenStreetMap contributors.
+
+Quando esce una versione nuova l'app la scarica e mostra in alto il pulsante **Aggiorna**. I dati nel telefono non cambiano.

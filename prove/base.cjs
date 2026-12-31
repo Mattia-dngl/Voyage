@@ -1,9 +1,9 @@
 const pw=require('/opt/node-tools/node_modules/playwright'),http=require('http'),fs=require('fs'),path=require('path');
-const R=path.join(__dirname,'..'),T={html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',png:'image/png',jpg:'image/jpeg',woff2:'font/woff2',webmanifest:'application/manifest+json',wasm:'application/wasm'};
+const R=process.env.R||path.join(__dirname,'..'),T={html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',png:'image/png',jpg:'image/jpeg',woff2:'font/woff2',webmanifest:'application/manifest+json',wasm:'application/wasm'};
 exports.server=()=>new Promise(ok=>{const s=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]).replace(/^\/voyage\//,'/');if(p.endsWith('/'))p+='index.html';const f=path.join(R,p);if(!f.startsWith(R)||!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[f.split('.').pop()]||'application/octet-stream'});fs.createReadStream(f).pipe(r)});s.listen(0,()=>ok([s,`http://localhost:${s.address().port}/voyage/`]))});
 const CITTA=[{name:'Parigi',country_code:'FR',country:'Francia',admin1:'Île-de-France',latitude:48.8534,longitude:2.3488,timezone:'Europe/Paris'},{name:'Parigi',country_code:'US',country:'Stati Uniti',admin1:'Texas',latitude:33.66,longitude:-95.55,timezone:'America/Chicago'},{name:'Londra',country_code:'GB',country:'Regno Unito',admin1:'Inghilterra',latitude:51.5,longitude:-.12,timezone:'Europe/London'},{name:'Lisbona',country_code:'PT',country:'Portogallo',admin1:'Lisbona',latitude:38.72,longitude:-9.13,timezone:'Europe/Lisbon'}];
 const J=(r,b,s=200)=>r.fulfill({status:s,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(b)});
-exports.log=[];exports.ai={modo:'ok',ric:[]};
+exports.log=[];exports.cl={ric:[],rispondi:()=>({blocchi:[{type:'text',text:'Ciao'}],stop:'end_turn'})};exports.ai={modo:'ok',ric:[]};
 exports.finti=async c=>{
  await c.route(/geocoding-api/,r=>{const q=new URL(r.request().url()).searchParams.get('name').toLowerCase();J(r,{results:CITTA.filter(x=>x.name.toLowerCase().startsWith(q))})});
  await c.route(/\/\/api\.open-meteo/,r=>{const u=new URL(r.request().url()).searchParams,a=u.get('start_date'),b=u.get('end_date'),t=[];for(let d=new Date(a+'T12:00Z');d<=new Date(b+'T13:00Z');d.setDate(d.getDate()+1))t.push(d.toISOString().slice(0,10));J(r,{timezone:'Europe/Paris',daily:{time:t,weather_code:t.map((_,i)=>[0,3,61,71][i%4]),temperature_2m_max:t.map((_,i)=>9+i%4),temperature_2m_min:t.map(()=>3),precipitation_probability_max:t.map((_,i)=>i*20%100)}})});
@@ -11,6 +11,15 @@ exports.finti=async c=>{
  let n=0;await c.route(/nominatim/,r=>{exports.log.push(r.request().url());n++;J(r,[{lat:String(48.85+n*.012),lon:String(2.3+(n%3)*.03)}])});
  const px=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64');
  await c.route(/tile\.openstreetmap/,r=>r.fulfill({contentType:'image/png',body:px}));
+ await c.route(/api\.anthropic\.com/,r=>{const q=r.request(),H={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'};if(q.method()==='OPTIONS')return r.fulfill({status:204,headers:H});
+  const err=(st,type,message)=>r.fulfill({status:st,headers:{...H,'content-type':'application/json','x-should-retry':'false'},body:JSON.stringify({type:'error',error:{type,message}})});
+  if(/cattiva/.test(q.headers().authorization))return err(401,'authentication_error','invalid x-api-key');
+  if(/models/.test(q.url()))return r.fulfill({status:200,headers:{...H,'content-type':'application/json'},body:'{"data":[],"has_more":false,"first_id":null,"last_id":null}'});
+  const b=q.postDataJSON();exports.cl.ric.push({b,h:q.headers()});const x=exports.cl.rispondi(b,exports.cl.ric.length);if(x.err)return err(...x.err);
+  const ev=[['message_start',{message:{id:'m',type:'message',role:'assistant',model:b.model,content:[],stop_reason:null,stop_sequence:null,usage:{input_tokens:1,output_tokens:1}}}]];
+  x.blocchi.forEach((k,index)=>{const t=k.type==='text';ev.push(['content_block_start',{index,content_block:t?{type:'text',text:''}:k.type==='tool_use'?{...k,input:{}}:k}]);if(t){for(const w of k.text.match(/[\s\S]{1,20}/g)||[])ev.push(['content_block_delta',{index,delta:{type:'text_delta',text:w}}]);for(const c of k.cit||[])ev.push(['content_block_delta',{index,delta:{type:'citations_delta',citation:c}}])}if(k.type==='tool_use')ev.push(['content_block_delta',{index,delta:{type:'input_json_delta',partial_json:JSON.stringify(k.input)}}]);ev.push(['content_block_stop',{index}])});
+  ev.push(['message_delta',{delta:{stop_reason:x.stop,stop_sequence:null},usage:{output_tokens:9}}],['message_stop',{}]);
+  return r.fulfill({status:200,headers:{...H,'content-type':'text/event-stream'},body:ev.map(([t,d])=>`event: ${t}\ndata: ${JSON.stringify({type:t,...d})}\n\n`).join('')})});
  await c.route(/api\.openai\.com/,r=>{const q=r.request();if(q.method()==='OPTIONS')return r.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}});
   if(/models/.test(q.url()))return J(r,{data:[]},/cattiva/.test(q.headers().authorization)?401:200);
   const b=q.postDataJSON();exports.ai.ric.push(b);if(exports.ai.modo==='credito')return J(r,{error:{code:'insufficient_quota'}},429);

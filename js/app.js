@@ -1,5 +1,5 @@
 // Navigazione, disegno della pagina ed eventi.
-const rotta = () => { const s = (location.hash || '#home').slice(1); if (s.startsWith('v-')) { const [, id, sez = ''] = s.split('-'); return { v: id, sez: SEZIONI[sez] ? sez : '' }; } return { p: VISTE[s] ? s : 'home' }; };
+const rotta = () => { const s = (location.hash || '#home').slice(1); if (s.startsWith('v-')) { const [, id, sez = '', c = ''] = s.split('-'); return { v: id, sez: SEZIONI[sez] ? sez : '', c: sez === 'assistente' ? c : '' }; } const [p, c = ''] = s.split('-'); return { p: VISTE[p] ? p : 'home', c: p === 'assistente' ? c : '' }; };
 const vai = (id, sez) => { location.hash = '#v-' + id + (sez ? '-' + sez : ''); };
 const notifiche = () => { const o = oggi(); return S.viaggi.flatMap(t => promemoriaDi(t, S)).filter(x => !x.fatto && x.data <= piuGiorni(o, 3)).sort((a, b) => (a.data + a.ora).localeCompare(b.data + b.ora)).filter((x, i, l) => l.findIndex(y => y.id === x.id) === i); };
 const NAV = [['home', 'Viaggi', 'home'], ['assistente', 'Assistente', 'stelle'], ['impostazioni', 'Impostazioni', 'impost']];
@@ -7,14 +7,14 @@ const NAV = [['home', 'Viaggi', 'home'], ['assistente', 'Assistente', 'stelle'],
 let inCoda = false, ultima = '';
 function ridisegna() { if (inCoda) return; inCoda = true; setTimeout(() => { inCoda = false; disegna(); }); }
 function disegna() {
-  const r = rotta(), t = r.v && trova('viaggi', r.v), chiave = r.v ? 'v-' + r.v + '-' + r.sez : r.p, nuova = chiave !== ultima || (modo !== 'carico' && ultima === ''), m = $('#main');
+  const r = rotta(), t = r.v && trova('viaggi', r.v), chiave = (r.v ? 'v-' + r.v + '-' + r.sez : r.p) + (r.c || ''), nuova = chiave !== ultima || (modo !== 'carico' && ultima === ''), m = $('#main');
   const att = document.activeElement, tieni = m.contains(att) && att.id ? { id: att.id, a: att.selectionStart, b: att.selectionEnd } : null, scritti = nuova ? [] : [...m.querySelectorAll('input[id]:not([type=checkbox]),textarea[id]')].map(e => [e.id, e.value]);
   const scorr = nuova ? [] : [...m.querySelectorAll('.giorni,.chips,.m-giorni')].map(e => e.scrollLeft);
   const voce = (href, n, i, qui) => h`<a href="${href}" ${qui && new Html('aria-current="page"')}>${ico(i)}<span>${n}</span></a>`;
   const generali = NAV.map(([k, n, i]) => voce('#' + k, n, i, r.p === k)), sue = t ? Object.entries(SEZIONI).map(([k, [n, i]]) => [k, voce(`#v-${t.id}${k && '-' + k}`, n, i, r.sez === k)]) : [];
   $('#nav').innerHTML = h`${generali}${t ? h`<p>${t.nome}</p>${sue.map(x => x[1])}` : ''}`;
   $('#nav-giu').innerHTML = h`${t ? NEL_MENU.map(k => voce(`#v-${t.id}${k && '-' + k}`, ...SEZIONI[k], r.sez === k)) : generali}`;
-  $('#indietro').innerHTML = t ? h`<a class="btn chiaro mini" href="${NEL_MENU.includes(r.sez) ? '#home' : '#v-' + t.id}">${ico('sx')}${NEL_MENU.includes(r.sez) ? 'Tutti i viaggi' : 'Torna al viaggio'}</a>` : '';
+  $('#indietro').innerHTML = r.c ? h`<a class="btn chiaro mini" href="${t ? `#v-${t.id}-assistente` : '#assistente'}">${ico('sx')}Conversazioni</a>` : t ? h`<a class="btn chiaro mini" href="${NEL_MENU.includes(r.sez) ? '#home' : '#v-' + t.id}">${ico('sx')}${NEL_MENU.includes(r.sez) ? 'Tutti i viaggi' : 'Torna al viaggio'}</a>` : '';
   const nn = modo === 'pronto' ? notifiche().length : 0, bn = $('.b-not'); bn.dataset.n = nn || ''; bn.hidden = !S.viaggi.length; bn.setAttribute('aria-label', nn ? `Da ricordare: ${nn}` : 'Da ricordare');
   let c;
   if (modo === 'carico') c = h`<div class="scheletro" aria-label="Carico i tuoi viaggi"><i></i><div><i></i><i></i></div></div>`;
@@ -52,9 +52,9 @@ const A = {
   viaBiglietto: d => { const x = trova(d.r, d.id); elimina(d.r, d.id, x.titolo || x.nome); },
   riordina: d => { const t = tDi(d), o = ottimizza(agenda(t, S.tappe, S.prenotazioni).filter(x => x.data === d.g)); if (!o) return; o.cambi.forEach(c => cambia('tappe', c.id, { ora: c.ora })); avviso(`Fatto: ${kmTesto(o.prima - o.dopo)} in meno`, () => o.cambi.forEach(c => cambia('tappe', c.id, { ora: c.da }))); },
   archivia: d => { const t = trova('viaggi', d.id), p = !!t.archiviato; cambia('viaggi', d.id, { archiviato: !p }); chiudi(); avviso(p ? 'È tornato tra i tuoi viaggi' : 'Archiviato: lo trovi in fondo ai viaggi', () => cambia('viaggi', d.id, { archiviato: p })); },
-  eliminaViaggio: d => { const t = trova('viaggi', d.id); conferma('Eliminare questo viaggio?', `Con «${t.nome}» spariscono anche programma, biglietti, spese e liste.`, 'Elimina', () => { const salvi = []; for (const r of ['valigia', 'prenotazioni', 'documenti', 'spese', 'tappe']) for (const x of di(r, t)) salvi.push([r, togli(r, x.id)]); if (trova('chat', t.id)) salvi.push(['chat', togli('chat', t.id)]); salvi.push(['viaggi', togli('viaggi', t.id)]); location.hash = '#home'; avviso('Viaggio eliminato', () => salvi.forEach(([r, x]) => salva(r, x))); }); },
+  eliminaViaggio: d => { const t = trova('viaggi', d.id); conferma('Eliminare questo viaggio?', `Con «${t.nome}» spariscono anche programma, biglietti, spese e liste.`, 'Elimina', () => { const salvi = []; for (const r of ['valigia', 'prenotazioni', 'documenti', 'spese', 'tappe', 'chat']) for (const x of di(r, t)) salvi.push([r, togli(r, x.id)]); salvi.push(['viaggi', togli('viaggi', t.id)]); location.hash = '#home'; avviso('Viaggio eliminato', () => salvi.forEach(([r, x]) => salva(r, x))); }); },
   copia: async d => { try { await navigator.clipboard.writeText(d.t); avviso('Copiato'); } catch { avviso('Non riesco a copiare: tieni premuto sul codice.', null, 'attento'); } },
-  copiaContesto: async d => { try { await navigator.clipboard.writeText('Aiutami con questo viaggio. Ecco i dati:\n' + contesto(tDi(d)) + '\n\nLa mia domanda: '); avviso('Copiato. Ora apri ChatGPT e incolla'); } catch { avviso('Non riesco a copiare.', null, 'attento'); } },
+  copiaContesto: async d => { try { await navigator.clipboard.writeText('Aiutami con questo viaggio. Ecco i dati:\n' + contesto(tDi(d)) + '\n\nLa mia domanda: '); avviso('Copiato. Ora apri Claude e incolla'); } catch { avviso('Non riesco a copiare.', null, 'attento'); } },
   allega: d => scegliFile('image/*,application/pdf', async f => { const r = await carica(f), x = trova(d.r, d.id); if (!r || !x) return; cambia(d.r, d.id, { file: [...(x.file || []), r] }); avviso('Aggiunto'); if (aperto?.args.id === d.id) apri(aperto.nome, aperto.args); }),
   mostraFile: d => apri('visore', { r: d.r, id: d.id }),
   condividiFile: async d => { const f = await leggiFile(d.file); if (f) consegna(new File([f.dati], f.nome, { type: f.tipo })); },
@@ -71,28 +71,33 @@ const A = {
   copiaDati: async () => { avviso('Preparo la copia…', null, 'archivio'); try { const file = await creaCopia(); $('#avviso').classList.remove('su'); apri('consegna', { titolo: 'La copia è pronta', testo: iOS ? `Tocca il pulsante e scegli «Salva su File». Dentro ci sono viaggi, foto e PDF (${pesoTesto(file.size)}).` : `Dentro ci sono viaggi, foto e PDF (${pesoTesto(file.size)}). Tienila in un posto sicuro.`, bottone: iOS ? 'Salva la copia' : 'Scarica la copia', file, poi: () => salvaProfilo({ copia: oggi() }) }); } catch (e) { console.error(e); avviso('Non riesco a preparare la copia. Riprova.', null, 'attento'); } },
   copiaPoi: () => salvaProfilo({ copiaPoi: piuGiorni(oggi(), 14) }),
   ripristina: () => scegliFile('.json,application/json', async f => { let c = null; try { c = leggiCopia(await f.text()); } catch {} if (!c) return avviso('Questo file non è una copia di Voyage.', null, 'attento'); const fai = async () => { try { await ripristina(c); location.hash = '#home'; avviso(`Fatto: ${plurale(c.dati.viaggi.length, 'viaggio ripreso', 'viaggi ripresi')}`); } catch (e) { console.error(e); avviso('Non riesco a riprendere la copia. I tuoi viaggi sono come prima.', null, 'attento'); } }; S.viaggi.length ? conferma('Sostituire i viaggi di adesso?', `La copia ha ${plurale(c.dati.viaggi.length, 'viaggio', 'viaggi')}. I viaggi che hai ora nell’app vengono cancellati.`, 'Sostituisci', fai) : fai(); }),
-  creaDaChat: d => { const x = messaggi(GEN).find(m => m.o === +d.o && m.prop?.length)?.prop[+d.i]?.dati[+d.k]; if (!x) return; const i = x.inizio >= oggi() ? x.inizio : ''; apri('viaggio', { base: { destinazione: x.destinazione, paese: x.paese, inizio: i, fine: i && piuGiorni(i, x.giorni - 1) } }); },
-  chiedi: d => { const t = trova('viaggi', d.v); if (rotta().sez !== 'assistente') vai(t.id, 'assistente'); setTimeout(() => invia(t, d.q), 60); },
-  ferma: () => chatStato.ctl?.abort(), svuotaChat: d => { const x = togli('chat', d.v); if (x) avviso('Conversazione cancellata', () => salva('chat', x)); },
-  accetta: d => accetta(tDi(d), +d.o, +d.i), aiValigia: d => aiValigia(tDi(d))
+  creaDaChat: d => { const c = rottaChat(), x = propDi(c, +d.o, +d.i)?.dati[+d.k]; if (!x) return; const i = x.inizio >= oggi() ? x.inizio : ''; apri('viaggio', { base: { destinazione: x.destinazione, paese: x.paese, inizio: i, fine: i && piuGiorni(i, x.giorni - 1), chat: c } }); },
+  chiedi: d => invia(trova('viaggi', d.v), d.q), sceglieChat: d => { chatStato.v = d.k; ridisegna(); },
+  collegaA: d => { cambia('chat', d.id, { v: d.v }); chiudi(); vaiChat(d.v, d.id); avviso('Fatto: ora conosco quel viaggio'); },
+  slot: d => { const s = propDi(rottaChat(), +d.o, +d.i)?.dati[0].orari[+d.k]; if (s) accettaSlot(rottaChat(), +d.o, +d.i, s); },
+  slotNo: d => segnaProp(rottaChat(), +d.o, +d.i, { no: true }),
+  slotAltro: d => { const c = rottaChat(), t = viaggioDi(c), x = propDi(c, +d.o, +d.i)?.dati[0]; if (!t || !x) return; modulo({ titolo: x.titolo, sotto: 'Quando lo mettiamo?', v: x.orari[0], bottone: 'Aggiungi', campi: [{ k: 'data', l: 'Che giorno?', t: 'scelta', o: Object.fromEntries(giorniViaggio(t).filter(g => g >= oggi()).map(g => [g, giornoLungo(g)])) }, { k: 'ora', l: 'A che ora?', t: 'time', req: 1, manca: 'Scegli l’ora.' }], salva(o, fd, err) { const no = slotOk(t, o.data, o.ora); if (no) { err('ora', no.replace(/^il \S+ alle/, 'Alle').replace(/^q/, 'Q').replace(/^g/, 'G') + '.'); return false; } accettaSlot(c, +d.o, +d.i, { data: o.data, ora: o.ora }); } }); if (!$('#foglio').open) $('#foglio').showModal(); },
+  ferma: () => chatStato.ctl?.abort(), viaChat: d => { const x = togli('chat', d.id); if (x) avviso('Conversazione eliminata', () => salva('chat', x)); },
+  accetta: d => accetta(rottaChat(), +d.o, +d.i), aiValigia: d => aiValigia(tDi(d))
 };
 FOGLI.consegna = ({ titolo, testo, bottone, file, poi }) => { mostra(titolo, h`<p class="lead">${testo}</p>`, h`<button type="button" class="btn verde" id="dai">${ico('carica')}${bottone}</button>`); $('#dai').onclick = async () => { if (await consegna(file)) { chiudi(); poi?.(); avviso('Fatto'); } }; };
 
 {
   document.addEventListener('click', e => {
     const l = e.target.closest('[data-lista]'); if (l) locale.lista = l.dataset.lista;
+    const g = e.target.closest('[data-vedi]'); if (g?.dataset.vedi) { locale.giorno[rotta().v] = g.dataset.vedi; locale.vista = 'elenco'; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; A[b.dataset.a]?.({ ...b.dataset }, b);
   });
   $('.salta').addEventListener('click', e => { e.preventDefault(); $('#main').focus(); });
   document.addEventListener('change', e => { if (e.target.dataset.c === 'spunta') cambia('valigia', e.target.dataset.id, { fatto: e.target.checked }); });
   document.addEventListener('input', e => {
     const x = e.target;
-    if (x.id === 'chat-in') { chatStato.bozza[rottaChat()] = x.value; altezza(x); }
+    if (x.id === 'chat-in') { chatStato.bozza[x.dataset.k] = x.value; altezza(x); }
     if (x.dataset.i === 'conv') { const n = numero(x.value); $('#conv-out').textContent = n > 0 ? 'Sono circa ' + soldi(n * cambio(x.dataset.da, x.dataset.a2, tassi()), x.dataset.a2, 2) : ''; }
   });
   document.addEventListener('submit', e => {
     const f = e.target; if (!['f-aggiungi', 'f-chat'].includes(f.id)) return; e.preventDefault();
-    if (f.id === 'f-chat') return invia(f.dataset.v === GEN ? null : trova('viaggi', f.dataset.v), $('#chat-in').value);
+    if (f.id === 'f-chat') return invia(f.dataset.v ? trova('viaggi', f.dataset.v) : null, $('#chat-in').value, f.dataset.c);
     const i = $('#nuova-voce'), t = trova('viaggi', rotta().v), L = locale.lista, max = Math.max(0, ...di('valigia', t).map(x => x.ord || 0)); if (!i.value.trim()) return i.focus();
     // Si possono scrivere più cose insieme, separate da una virgola: «3 maglie, spazzolino».
     i.value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 30).forEach((v, k) => { const m = L === 'valigia' && v.match(/^(\d{1,2})\s+(.+)/), nome = (m ? m[2] : v).slice(0, 120); salva('valigia', { v: t.id, lista: L, cat: L === 'valigia' ? indovina(PAROLE_VALIGIA, nome, 'accessori') : '', nome: nome[0].toUpperCase() + nome.slice(1), qta: m ? Math.max(1, +m[1]) : 1, fatto: false, ord: max + k + 1 }); });
@@ -113,10 +118,21 @@ FOGLI.consegna = ({ titolo, testo, bottone, file, poi }) => { mostra(titolo, h`<
   setInterval(() => { if (!document.hidden && !$('#main').contains(document.activeElement)) ridisegna(); }, 60000);
   document.documentElement.classList.toggle('ios', iOS); disegna(); avvia();
 
-  // Funziona senza internet. Una versione nuova entra da sola quando l'app è in secondo piano, mai mentre si scrive.
+  // Funziona senza internet. Quando c'è una versione nuova compare in alto il pulsante Aggiorna.
   if ('serviceWorker' in navigator && window.isSecureContext) {
-    const c = navigator.serviceWorker, avevo = !!c.controller; let fatto = false;
+const c = navigator.serviceWorker, avevo = !!c.controller; let fatto = false, reg;
+    const pronta = () => { if (reg.waiting && c.controller) $('#novita').hidden = false; };
     c.addEventListener('controllerchange', () => { if (avevo && !fatto) { fatto = true; location.reload(); } });
-    c.register('sw.js').then(reg => document.addEventListener('visibilitychange', () => { if (document.hidden) { if (reg.waiting && !f.open && !chatStato.attesa && !Object.values(chatStato.bozza).some(Boolean)) inCorso.then(() => reg.waiting?.postMessage('entra')); } else reg.update().catch(() => {}); })).catch(() => {});
+    const cerca = () => reg ? reg.update() : Promise.reject(new Error('non pronto'));
+    c.register('sw.js').then(r => {
+      reg = r; pronta(); reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', pronta));
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) cerca().catch(() => {}); }); setInterval(() => cerca().catch(() => {}), 1800000);
+    }).catch(() => {});
+    A.aggiornaApp = async (d, b) => { if (chatStato.attesa) return avviso('Aspetta che finisca la risposta', null, 'info'); if (!reg?.waiting) return location.reload(); b.disabled = true; b.textContent = 'Aggiorno…'; await inCorso; reg.waiting.postMessage('entra'); };
+    A.cercaNovita = async () => {
+      avviso('Controllo…', null, 'ricarica'); try { await cerca(); } catch { return avviso('Non riesco a controllare. Guarda se hai internet.', null, 'attento'); }
+      const n = reg.installing; if (n) { avviso('C’è una versione nuova, la scarico…', null, 'ricarica'); await new Promise(ok => n.addEventListener('statechange', () => n.state !== 'installing' && ok())); }
+      if (reg.waiting) { pronta(); window.scrollTo(0, 0); avviso('Versione nuova pronta: tocca Aggiorna'); } else avviso(n ? 'Non sono riuscito a scaricarla. Riprova.' : 'Hai già l’ultima versione', null, n ? 'attento' : 'okc');
+    };
   }
 }

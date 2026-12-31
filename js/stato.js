@@ -37,8 +37,10 @@ function togli(r, id) { const x = trova(r, id); S[r] = S[r].filter(y => y.id !==
 async function leggiTutto() {
   const [k, v] = await tx('dati', 'readonly', s => Promise.all([chiediDb(s.getAllKeys()), chiediDb(s.getAll())]));
   const n = Object.fromEntries(RACCOLTE.map(r => [r, []]));
-  k.forEach((c, i) => n[c.split('/')[0]]?.push(v[i])); Object.assign(S, n);
+  k.forEach((c, i) => n[c.split('/')[0]]?.push(v[i])); n.chat = n.chat.map(sistemaChat); Object.assign(S, n);
 }
+// Le conversazioni di prima erano una per viaggio, senza titolo.
+const sistemaChat = c => c.quando ? c : { ...c, v: c.id === 'generale' ? '' : c.id, quando: c.msgs?.at(-1)?.o || Date.now(), titolo: String(c.msgs?.find(m => m.r === 'u')?.t || 'Conversazione').slice(0, 70) };
 async function avvia() {
   try { await leggiTutto(); modo = 'pronto'; } catch (e) { console.error(e); modo = 'errore'; }
   ridisegna(); if (modo === 'pronto') { pulisciFile(); aggiornaCambi(); }
@@ -77,7 +79,7 @@ const fileUsati = () => new Set([...S.prenotazioni, ...S.documenti].flatMap(x =>
 // All'avvio elimina i file che non servono più a nessuno (per esempio dopo aver cancellato un viaggio).
 async function pulisciFile() { try { const usati = fileUsati(), k = await tx('file', 'readonly', s => chiediDb(s.getAllKeys())), via = k.filter(x => !usati.has(x)); if (via.length) await tx('file', 'readwrite', s => { via.forEach(x => s.delete(x)); }); } catch {} }
 
-/* Copia di sicurezza: un solo file con dati e documenti. La chiave di ChatGPT resta fuori. */
+/* Copia di sicurezza: un solo file con dati e documenti. La chiave dell'assistente resta fuori. */
 const inTesto = dati => new Promise(si => { const l = new FileReader(); l.onload = () => si(l.result.split(',')[1] || ''); l.readAsDataURL(new Blob([dati])); });
 const daTestoLento = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
 async function creaCopia() {

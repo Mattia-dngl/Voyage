@@ -1,0 +1,8 @@
+process.env.R='/tmp/agg';const fs=require('fs'),{execSync:x}=require('child_process');x('rm -rf /tmp/agg; cp -r "'+require('path').join(__dirname,'..')+'" /tmp/agg; rm -rf /tmp/agg/.git');
+const B=require('./base.cjs');(async()=>{const [s,U]=await B.server(),b=await B.pw.chromium.launch(),c=await b.newContext({viewport:{width:390,height:844}});await B.finti(c);const p=await c.newPage();p.setDefaultTimeout(15000);p.on('pageerror',e=>console.log('JS',e.message));
+try{await p.goto(U);await p.evaluate(()=>navigator.serviceWorker.ready);await p.waitForTimeout(500);await p.reload();await p.waitForSelector('.eroe');await p.evaluate(()=>salva('viaggi',{id:'aaaaaaaa',nome:'Prova',destinazione:'Roma',inizio:'2027-02-01',fine:'2027-02-03'}));await p.waitForTimeout(400);
+await p.goto(U+'#impostazioni');await p.click('[data-a=cercaNovita]');await p.waitForFunction(()=>/ultima versione/.test(document.querySelector('#avviso').innerText));console.log('ok già aggiornata');console.log('barra nascosta',await p.locator('#novita').isHidden());
+fs.appendFileSync('/tmp/agg/js/costanti.js','\nconst NUOVA_PROVA = 1;\n');x('node /tmp/agg/strumenti/versione.mjs');
+await p.click('[data-a=cercaNovita]');await p.waitForSelector('#novita:not([hidden])');await p.waitForTimeout(400);await p.screenshot({path:'s/agg.png'});console.log('prima',await p.evaluate(()=>typeof NUOVA_PROVA));
+await p.click('#novita .btn');await p.waitForFunction(()=>typeof NUOVA_PROVA==='number');await p.waitForTimeout(600);console.log('dopo aggiornato, barra nascosta',await p.locator('#novita').isHidden(),'viaggi',await p.evaluate(()=>S.viaggi.length));
+}catch(e){console.log('STOP',e.message.slice(0,300))}await b.close();s.close()})()

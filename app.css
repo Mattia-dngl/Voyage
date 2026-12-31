@@ -151,3 +151,8 @@ h3>.bollo{width:36px;height:36px;border-radius:12px}h3:has(>.bollo){display:flex
 .leaflet-popup-content{min-width:170px}.leaflet-popup-content .btn{justify-self:start;padding:8px 16px}
 @media(max-width:899px){#f-dentro header{padding-left:20px}#f-dentro footer{padding-inline:20px}}
 .ios .campo:has(input.senza)::after{content:"Tocca per scegliere";font-size:13.5px;color:var(--muto)}.ios .campo:has([aria-invalid])::after{display:none}
+.slot{display:grid;gap:8px;margin-top:12px}.proposta .slot .btn{margin:0}.proposta .riga .btn{width:auto;margin:0}.proposta .riga a{font-weight:700}
+.nuova-chat{display:grid;gap:14px;background:linear-gradient(160deg,#fff,#e9effb)}.nuova-chat .chips{margin-inline:-20px;padding-inline:20px}.pillole button[aria-pressed]{border-radius:99px}.pillole [aria-pressed=true] span{background:var(--ink);color:#fff}.chat-testa h1{flex:1}.nuova-chat h2{flex:1}
+.mov .m .sopra{flex:none}
+#novita{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:12px 12px 12px 18px;border-radius:20px;background:#fff;box-shadow:var(--ombra,0 6px 20px rgba(20,33,75,.1))}#novita[hidden]{display:none}#novita b{display:block}#novita span{font-size:14px;line-height:1.35}#novita .btn{flex:none;width:auto;margin:0}
+body:has(.scrivi) #avviso{bottom:auto;top:calc(72px + env(safe-area-inset-top))}

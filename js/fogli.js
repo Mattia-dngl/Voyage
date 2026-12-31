@@ -40,13 +40,15 @@ FOGLI.viaggio = ({ id, base }) => {
       let fotoId = t && t.foto === o.foto ? t.fotoId : null; const mia = $('#c-mia')?.files[0]; if (mia) { const r = await carica(mia); if (!r) return false; fotoId = r.id; }
       const d = t ? diff(t.inizio, o.inizio) : 0, n = salva('viaggi', { archiviato: false, note: base?.note || '', budget: 0, tipo: base?.tipo || '', valuta: profilo().valuta, ...t, destinazione: dest, paese: pz.paese || '', inizio: o.inizio, fine: o.fine, nome: t ? (o.nome && !(cambiato && o.nome === t.destinazione) ? o.nome : dest) : dest, persone: p.persone, ...(t ? { valuta: o.valuta, foto: o.foto } : { foto: copertina(dest, pz.paese) }), fotoId, ...(cambiato ? { lat: pz.lat ?? null, lng: pz.lng ?? null, fuso: pz.fuso || '' } : {}), ...(cambiato || date ? { meteo: null } : {}) });
       proteggi(); aggiornaMeteo(n); aggiornaCambi();
-      if (!t) { vai(n.id); return; }
+      if (!t) { if (base?.chat && trova('chat', base.chat)) { segnaViaggio(base, n); vaiChat(n.id, base.chat); } else vai(n.id); return; }
       if (t.valuta !== n.valuta) { for (const r of ['spese', 'prenotazioni']) for (const x of di(r, n)) cambia(r, x.id, { tasso: cambio(x.valuta || t.valuta, n.valuta, tassi()) }); if (n.budget) cambia('viaggi', n.id, { budget: Math.round(n.budget * cambio(t.valuta, n.valuta, tassi())) }); }
       let k = 0; if (d) for (const x of di('tappe', t)) if (x.data) { cambia('tappe', x.id, { data: piuGiorni(x.data, d) }); k++; }
       avviso(k ? 'Ho spostato anche il programma. Controlla i biglietti.' : 'Fatto');
     }
   });
 };
+// Il viaggio nato da una conversazione se la porta dietro.
+const segnaViaggio = (base, n) => { cambia('chat', base.chat, { v: n.id }); avviso('Viaggio creato. Possiamo continuare da qui'); };
 FOGLI.menu = ({ id }) => {
   const t = trova('viaggi', id);
   mostra(t.nome, h`<div class="menu"><button data-a="apri" data-f="viaggio" data-id="${id}">${ico('matita')}Cambia date, nome o foto</button><button data-a="apri" data-f="persone" data-v="${id}">${ico('persone')}Chi viene con te</button><button data-a="ics" data-v="${id}" data-tutto="1">${ico('cal')}Metti il programma nel calendario</button><button data-a="apri" data-f="duplica" data-id="${id}">${ico('copia')}Fai una copia del viaggio</button><button data-a="archivia" data-id="${id}">${ico('archivio')}${t.archiviato ? 'Togli dagli archiviati' : 'Archivia'}</button><button class="rosso" data-a="eliminaViaggio" data-id="${id}">${ico('cestino')}Elimina viaggio</button></div>`, null, periodo(t.inizio, t.fine));
@@ -167,13 +169,13 @@ function aggiungiVoci(t, voci) {
 /* Il resto */
 FOGLI.profilo = () => modulo({ titolo: 'Preferenze', v: profilo(), campi: [{ k: 'valuta', l: 'La tua moneta', t: 'scelta', o: optValute }, { k: 'preferenze', l: 'Come ti piace viaggiare?', t: 'testo', righe: 3, ph: 'Es. dormo fino a tardi, mi piace camminare, sono vegetariano', aiuto: 'L’assistente ne tiene conto.' }], salva(o) { salvaProfilo(o); avviso('Fatto'); } });
 FOGLI.chiave = () => {
-  const c = chiaveAI();
+  const c = chiaveAI(), L = (u, n) => h`<a href="${u}" target="_blank" rel="noopener">${n}</a>`;
   modulo({
-    titolo: 'Attiva ChatGPT', sotto: 'Serve una chiave di OpenAI. Paghi solo quello che usi, a parte dall’abbonamento ChatGPT.', v: {}, bottone: 'Attiva', via: c ? () => conferma('Spegnere l’assistente?', 'Tolgo la chiave da questo telefono. I tuoi viaggi restano.', 'Spegni', () => { togli('impostazioni', 'ai'); avviso('Assistente spento'); }) : null,
-    campi: [{ t: 'html', html: h`<ol class="passi"><li><i>1</i><span>Vai su <a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener">pagamenti OpenAI</a> e metti un po’ di credito, per esempio 5 dollari.</span></li><li><i>2</i><span>Vai su <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">chiavi OpenAI</a>, crea una chiave e copiala.</span></li><li><i>3</i><span>Incollala qui sotto.</span></li></ol>` }, { k: 'chiave', l: 'La tua chiave', t: 'password', req: 1, ph: 'sk-…', manca: 'Incolla la chiave.', aiuto: 'Resta in questo telefono. Non darla a nessuno.' }],
+    titolo: 'Attiva Claude', sotto: 'Serve una chiave. Si paga a consumo, a parte dall’abbonamento Claude.', v: {}, bottone: 'Attiva', via: c ? () => conferma('Spegnere l’assistente?', 'Tolgo la chiave da questo telefono. Viaggi e conversazioni restano.', 'Spegni', () => { togli('impostazioni', 'ai'); avviso('Assistente spento'); }) : null,
+    campi: [{ t: 'html', html: h`<ol class="passi"><li><i>1</i><span>Entra nella ${L('https://platform.claude.com/settings/billing', 'pagina dei pagamenti')} e metti un po’ di credito, per esempio 5 dollari.</span></li><li><i>2</i><span>Vai alle ${L('https://platform.claude.com/settings/keys', 'chiavi')}, creane una e copiala.</span></li><li><i>3</i><span>Incollala qui sotto.</span></li></ol>` }, { k: 'chiave', l: 'La tua chiave', t: 'password', req: 1, ph: 'sk-ant-…', manca: 'Incolla la chiave.', aiuto: 'Resta in questo telefono. Non darla a nessuno. Va bene anche una chiave di ChatGPT (OpenAI).' }],
     async salva(o, fd, err) {
-      const k = o.chiave.replace(/\s/g, ''); if (!/^sk-[\w-]{16,}$/.test(k)) { err('chiave', 'La chiave comincia con sk-. Ricopiala tutta.'); return false; }
-      try { const r = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: 'Bearer ' + k } }); if (r.status === 401) { err('chiave', 'OpenAI non riconosce questa chiave. Creane una nuova.'); return false; } } catch { err('chiave', 'Non riesco a controllarla: guarda se hai internet e riprova.'); return false; }
+      const k = o.chiave.replace(/\s/g, ''); if (!/^sk-[\w-]{16,}$/.test(k) || /^sk-ant-(admin|oat)/.test(k)) { err('chiave', 'Non è la chiave giusta: comincia con sk-ant-api. Ricopiala tutta.'); return false; }
+      const no = await provaChiave(k); if (no) { err('chiave', no === 'rete' ? 'Non riesco a controllarla: guarda se hai internet e riprova.' : 'Questa chiave non funziona. Creane una nuova.'); return false; }
       salva('impostazioni', { id: 'ai', chiave: k }); avviso('Assistente attivo');
     }
   });
