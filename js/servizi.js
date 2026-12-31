@@ -25,20 +25,40 @@ async function aggiornaCambi() {
   const p = profilo(); if (p.tassiData === oggi() || presto('cambi', 60) || !S.viaggi.length) return;
   try { const r = await prendi('https://api.frankfurter.dev/v1/latest'), n = Object.fromEntries(VALUTE.filter(v => r.rates?.[v] > 0).map(v => [v, r.rates[v]])); if (r.base === 'EUR' && Object.keys(n).length) salvaProfilo({ tassi: { ...profilo().tassi, ...n }, tassiData: oggi() }); } catch {}
 }
-// Trova il punto sulla mappa partendo da nome e indirizzo. Una richiesta al secondo, come chiede OpenStreetMap.
+/* Posti: mentre si scrive cerca Photon (komoot), pensato per i suggerimenti. Nominatim si usa solo per una ricerca chiesta con un tocco, al massimo una al secondo. */
+const viaDi = a => [[a.via, a.n].filter(Boolean).join(' '), a.zona, a.citta].filter((x, i, l) => x && l.indexOf(x) === i).join(', ');
+// Prima i posti vicini alla destinazione. Quelli lontani solo se vicino non c'è niente.
+function ordinaPosti(l, t) {
+  l = l.filter(x => haCoord(x) && x.nome).map(x => ({ ...x, lontano: haCoord(t) ? km(x, t) : 0 })); const vic = l.filter(x => x.lontano < 120), visti = new Set();
+  return (vic.length ? vic : l).filter(x => { const k = norm(x.nome + x.indirizzo); return !visti.has(k) && visti.add(k); }).slice(0, 5);
+}
+async function cercaPosti(q, t, genere) {
+  const chiedi = async tag => {
+    const j = await prendi(`https://photon.komoot.io/api?limit=12&q=${encodeURIComponent(haCoord(t) ? q : q + ' ' + t.destinazione)}${haCoord(t) ? `&lat=${(+t.lat).toFixed(3)}&lon=${(+t.lng).toFixed(3)}&zoom=11&location_bias_scale=0.2` : ''}${tag ? '&osm_tag=' + tag : ''}`);
+    return ordinaPosti((j.features || []).map(({ properties: p, geometry: g }) => { const casa = [p.street, p.housenumber].filter(Boolean).join(' '); return { nome: p.name || casa, indirizzo: viaDi({ via: p.street || (p.type === 'street' ? p.name : ''), n: p.housenumber, zona: p.street || p.type === 'street' ? '' : p.district, citta: p.city || p.county || p.state || p.country }), lat: g.coordinates[1], lng: g.coordinates[0] }; }), t);
+  };
+  let l = genere ? await chiedi(genere) : []; if (!l.length || l[0].lontano >= 120) { const m = await chiedi(''); if (!l.length || (m[0] && m[0].lontano < 120)) l = m; } return l;
+}
 let filaPosizioni = Promise.resolve(), ultimaPosizione = 0;
-function trovaPosizione(r, id) {
-  filaPosizioni = filaPosizioni.then(async () => {
-    const x = trova(r, id), t = x && trova('viaggi', x.v); if (!x || !t || haCoord(x)) return;
-    await new Promise(s => setTimeout(s, Math.max(0, 1100 - (Date.now() - ultimaPosizione))));
+function cercaMeglio(q, t) {
+  const p = filaPosizioni.then(async () => {
+    await new Promise(s => setTimeout(s, Math.max(0, 1100 - (Date.now() - ultimaPosizione)))); ultimaPosizione = Date.now();
     const vicino = haCoord(t) ? `&viewbox=${t.lng - .6},${t.lat + .5},${t.lng + .6},${t.lat - .5}` : '', dove = haCoord(t) ? t.destinazione : [t.destinazione, t.paese].filter(Boolean).join(', ');
+    const l = await prendi(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&accept-language=it${vicino}&q=${encodeURIComponent(norm(q).includes(norm(t.destinazione)) ? q : q + ', ' + dove)}`);
+    return ordinaPosti((l || []).map(x => { const a = x.address || {}, via = a.road || a.pedestrian || a.footway || a.square; return { nome: x.name || [via, a.house_number].filter(Boolean).join(' ') || String(x.display_name || q).split(',')[0], indirizzo: viaDi({ via, n: a.house_number, zona: via ? '' : a.suburb || a.quarter, citta: a.city || a.town || a.village || a.municipality || a.county }), lat: +x.lat, lng: +x.lon }; }), t);
+  });
+  filaPosizioni = p.catch(() => {}); return p;
+}
+// Cerca da solo un posto già salvato. Se non lo trova lo segna, così l'app può dirlo.
+async function trovaPosizione(r, id) {
+  const x = trova(r, id), t = x && trova('viaggi', x.v); if (!x || !t || haCoord(x)) return;
+  try {
     for (const q of [...new Set([x.indirizzo, x.titolo].filter(Boolean))]) {
-      ultimaPosizione = Date.now();
-      const l = await prendi(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=it${vicino}&q=${encodeURIComponent(norm(q).includes(norm(t.destinazione)) ? q : q + ', ' + dove)}`), p = l?.[0] && { lat: +l[0].lat, lng: +l[0].lon };
-      if (p && haCoord(p) && (!haCoord(t) || km(p, t) < 120)) { if (trova(r, id)) cambia(r, id, p); return; }
-      await new Promise(s => setTimeout(s, 1100));
+      const p = (await cercaMeglio(q, t)).find(y => !haCoord(t) || y.lontano < 120), ora = trova(r, id); if (!ora || haCoord(ora)) return;
+      if (p) { cambia(r, id, { lat: p.lat, lng: p.lng, indirizzo: ora.indirizzo || p.indirizzo, senzaPosto: false }); return; }
     }
-  }).catch(() => {});
+    if (trova(r, id)) cambia(r, id, { senzaPosto: true });
+  } catch {}
 }
 
 /* Percorsi sulle strade: servizio gratuito di FOSSGIS (OpenStreetMap), al massimo una richiesta al secondo */

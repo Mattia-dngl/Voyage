@@ -17,6 +17,7 @@ Solo nel telefono (o nel browser) di chi la usa. Non c'è un server e in questo 
 | --- | --- | --- |
 | Open-Meteo | ricerca città e meteo | nome della città, posizione, date |
 | Frankfurter | cambi | niente |
+| Photon di komoot (photon.komoot.io) | trovare un posto mentre scrivi il nome | il nome scritto e la posizione della destinazione |
 | FOSSGIS (routing.openstreetmap.de) | percorso tra le tappe e da dove sei | posizione delle tappe e, solo con «Come ci arrivo», la tua |
 | OpenStreetMap (mappe e Nominatim) | mappa e posizione dei luoghi | nome o indirizzo del luogo, zona vista |
 | OpenRouter (gratis) e il modello che risponde, oppure Anthropic o OpenAI, solo se attivato | assistente | domanda e dati del viaggio, senza codici, telefoni, note e file |

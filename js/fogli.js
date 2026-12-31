@@ -3,7 +3,12 @@ const optPersone = t => Object.fromEntries(t.persone.map(p => [p.id, nomeDi(t, p
 const optValute = Object.fromEntries(VALUTE.map(v => [v, v]));
 const pulisci = (o, ...k) => { const c = { ...o }; for (const x of k) delete c[x]; return c; };
 // Se cambia il testo, la posizione va cercata di nuovo.
-const conPosizione = (r, n, prima) => { if (prima && prima.titolo === n.titolo && prima.indirizzo === n.indirizzo) return n; const s = salva(r, { ...n, lat: null, lng: null }); trovaPosizione(r, s.id); return s; };
+// p: quello che dice la ricerca guidata. Se il posto non è stato scelto e non è ancora stato cercato, lo si cerca adesso.
+const conPosizione = (r, n, { scelta, visto }, bene) => {
+  if (scelta) { cambia(r, n.id, { lat: scelta.lat, lng: scelta.lng, indirizzo: scelta.indirizzo || '', senzaPosto: false }); return avviso(bene + ' È anche sulla mappa.'); }
+  cambia(r, n.id, { lat: null, lng: null, senzaPosto: visto }); if (visto) return avviso(bene + ' Non è sulla mappa: per metterlo, aprilo e scrivi la via.', null, 'info');
+  avviso(bene); trovaPosizione(r, n.id).then(() => { const x = trova(r, n.id); if (!x || aperto) return; if (haCoord(x)) avviso(`«${taglia(x.titolo, 40)}» è sulla mappa`); else if (x.senzaPosto) avviso(`Non trovo «${taglia(x.titolo, 40)}» sulla mappa: aprilo e scrivi la via.`, null, 'info'); });
+};
 
 /* Viaggio */
 function leggiPersone(testo, t) {
@@ -70,15 +75,16 @@ FOGLI.note = ({ id }) => { const t = trova('viaggi', id); modulo({ titolo: 'Note
 /* Programma */
 const optGiorni = t => ({ ...Object.fromEntries(giorniViaggio(t).map(d => [d, giornoLungo(d)])), '': 'Non lo so ancora' });
 FOGLI.tappa = ({ id, v, data: g }) => {
-  const x = id ? trova('tappe', id) : null, t = trova('viaggi', x?.v || v);
+  const x = id ? trova('tappe', id) : null, t = trova('viaggi', x?.v || v); let posto;
   modulo({
-    titolo: x ? 'Modifica' : 'Cosa vuoi fare?', v: x || { data: g ?? giornoScelto(t) }, aperti: !!(x?.indirizzo || x?.note),
-    campi: [{ k: 'titolo', l: x ? 'Cosa' : 'Scrivilo qui', req: 1, ph: 'Es. Tour Eiffel', manca: 'Scrivi cosa vuoi fare.' }, { k: 'data', l: 'Che giorno?', t: 'scelta', o: optGiorni(t) }, { k: 'ora', l: 'A che ora?', t: 'time', facolt: 1 }],
-    altri: [{ k: 'indirizzo', l: 'Indirizzo', aiuto: 'Di solito basta il nome: il posto sulla mappa lo cerco io.' }, { k: 'note', l: 'Note', t: 'testo', righe: 2 }],
+    titolo: x ? 'Modifica' : 'Cosa vuoi fare?', v: x || { data: g ?? giornoScelto(t) }, aperti: !!x?.note,
+    campi: [{ k: 'titolo', l: x ? 'Cosa' : 'Scrivi il nome: la via la cerco io', t: 'posto', req: 1, ph: 'Es. Tour Eiffel', manca: 'Scrivi cosa vuoi fare.' }, { k: 'data', l: 'Che giorno?', t: 'scelta', o: optGiorni(t) }, { k: 'ora', l: 'A che ora?', t: 'time', facolt: 1 }],
+    pronto: f => { posto = guidaPosto(f, t, x, ''); },
+    altri: [{ k: 'note', l: 'Note', t: 'testo', righe: 2 }],
     via: x && (() => elimina('tappe', id, x.titolo)),
-    salva(o) {
-      const n = salva('tappe', { stato: 'decisa', durata: 0, lat: null, lng: null, ...x, ...o, v: t.id, tipo: x && x.titolo === o.titolo ? x.tipo : indovina(PAROLE_TAPPA, o.titolo, 'altro') });
-      conPosizione('tappe', n, x); if (o.data) locale.giorno[t.id] = o.data; avviso(x ? 'Fatto' : o.data ? 'Aggiunto a ' + giornoLungo(o.data).toLowerCase() : 'Aggiunto. Il giorno lo scegli quando vuoi');
+    salva(o, fd) {
+      const p = posto(), n = salva('tappe', { stato: 'decisa', durata: 0, lat: null, lng: null, ...x, ...o, indirizzo: String(fd.get('indirizzo') || '').trim(), v: t.id, tipo: x && x.titolo === o.titolo ? x.tipo : indovina(PAROLE_TAPPA, o.titolo, 'altro') });
+      if (o.data) locale.giorno[t.id] = o.data; conPosizione('tappe', n, p, x ? 'Fatto.' : o.data ? `Aggiunto a ${giornoLungo(o.data).toLowerCase()}.` : 'Aggiunto. Il giorno lo scegli quando vuoi.');
       if (rotta().sez !== 'programma') vai(t.id, 'programma');
     }
   });
@@ -100,19 +106,19 @@ const CAMPO_LINK = { k: 'link', l: 'Oppure un link', ph: 'https://…', aiuto: '
 const linkOk = (o, err) => { if (!o.link) return true; if (!/^https?:\/\//i.test(o.link)) o.link = 'https://' + o.link; try { new URL(o.link); if (/\s/.test(o.link)) throw 0; return true; } catch { err('link', 'Questo link non sembra giusto.'); return false; } };
 async function fileScelto(x) { const f = $('#c-file')?.files[0]; if (!f) return x?.file || []; const r = await carica(f); return r ? [...(x?.file || []), r] : null; }
 FOGLI.prenotazione = ({ id, v, tipo, da }) => {
-  const x = id ? trova('prenotazioni', id) : null, t = trova('viaggi', x?.v || v), tp = da ? trova('tappe', da) : null, k = x?.tipo || tipo || (tp?.tipo === 'ristorante' ? 'ristorante' : tp?.tipo === 'attrazione' ? 'museo' : 'attivita'), viag = VIAGGIANO.includes(k), hot = k === 'hotel', auto = k === 'auto', [a, b] = (x?.titolo || '').split(' → ');
-  modulo({
+  const x = id ? trova('prenotazioni', id) : null, t = trova('viaggi', x?.v || v), tp = da ? trova('tappe', da) : null, k = x?.tipo || tipo || (tp?.tipo === 'ristorante' ? 'ristorante' : tp?.tipo === 'attrazione' ? 'museo' : 'attivita'), viag = VIAGGIANO.includes(k), hot = k === 'hotel', auto = k === 'auto', luogo = !viag && !auto, [a, b] = (x?.titolo || '').split(' → ');
+  let posto; modulo({
+    pronto: f => { if (luogo) posto = guidaPosto(f, t, x || tp, hot ? 'tourism' : k === 'ristorante' ? 'amenity' : ''); },
     titolo: x ? 'Modifica' : TIPI_PREN[k][0], v: x ? { ...x, da: a, a: b, titolo: x.titolo } : { data: hot || auto || viag ? t.inizio : tp?.data || giornoScelto(t), dataFine: hot || auto ? t.fine : '', ora: tp?.ora, titolo: tp?.titolo, indirizzo: tp?.indirizzo, pagato: true, pagatoDa: 'me', valuta: t.valuta }, aperti: !!x,
-    campi: [...(viag ? [{ k: 'da', l: 'Da dove?', req: 1, meta: 1, ph: 'Milano', manca: 'Scrivi da dove parti.' }, { k: 'a', l: 'A dove?', req: 1, meta: 1, ph: t.destinazione, manca: 'Scrivi dove arrivi.' }] : [{ k: 'titolo', l: hot ? 'Come si chiama?' : k === 'ristorante' ? 'Quale ristorante?' : auto ? 'Con chi la noleggi?' : 'Che cos’è?', req: 1, ph: hot ? 'Es. Hotel Aurora' : k === 'museo' ? 'Es. Museo del Louvre' : '', manca: 'Scrivi il nome.' }]),
+    campi: [...(viag ? [{ k: 'da', l: 'Da dove?', req: 1, meta: 1, ph: 'Milano', manca: 'Scrivi da dove parti.' }, { k: 'a', l: 'A dove?', req: 1, meta: 1, ph: t.destinazione, manca: 'Scrivi dove arrivi.' }] : [{ k: 'titolo', ...(luogo ? { t: 'posto' } : {}), l: hot ? 'Come si chiama? La via la cerco io' : k === 'ristorante' ? 'Quale ristorante?' : auto ? 'Con chi la noleggi?' : 'Che cos’è?', req: 1, ph: hot ? 'Es. Hotel Aurora' : k === 'museo' ? 'Es. Museo del Louvre' : '', manca: 'Scrivi il nome.' }]),
       ...(hot || auto ? [{ k: 'data', l: hot ? 'Quando arrivi?' : 'Quando la prendi?', t: 'date', req: 1, meta: 1, manca: 'Scegli il giorno.' }, { k: 'dataFine', l: hot ? 'Quando vai via?' : 'Quando la riporti?', t: 'date', req: 1, meta: 1, manca: 'Scegli il giorno.' }] : [{ k: 'data', l: 'Che giorno?', t: 'date', req: 1, meta: 1, manca: 'Scegli il giorno.' }, { k: 'ora', l: 'A che ora?', t: 'time', meta: 1 }]), CAMPO_FILE],
-    altri: [{ k: 'codice', l: 'Codice di prenotazione' }, { k: 'prezzo', l: 'Quanto costa?', t: 'num', meta: 1, ph: '120', aiuto: 'Entra da solo nelle spese.' }, { k: 'valuta', l: 'Moneta', t: 'scelta', o: optValute, meta: 1 }, { k: 'pagato', l: 'L’ho già pagato', t: 'si' }, ...(t.persone.length > 1 ? [{ k: 'pagatoDa', l: 'Chi ha pagato?', t: 'pillole', o: optPersone(t) }] : []), ...(hot ? [{ k: 'ora', l: 'Ora di arrivo', t: 'time', meta: 1 }, { k: 'oraFine', l: 'Ora di uscita', t: 'time', meta: 1 }] : []), ...(viag ? [] : [{ k: 'indirizzo', l: 'Indirizzo' }]), { k: 'contatto', l: 'Telefono', t: 'tel' }, CAMPO_LINK, { k: 'note', l: 'Note', t: 'testo', righe: 2 }],
+    altri: [{ k: 'codice', l: 'Codice di prenotazione' }, { k: 'prezzo', l: 'Quanto costa?', t: 'num', meta: 1, ph: '120', aiuto: 'Entra da solo nelle spese.' }, { k: 'valuta', l: 'Moneta', t: 'scelta', o: optValute, meta: 1 }, { k: 'pagato', l: 'L’ho già pagato', t: 'si' }, ...(t.persone.length > 1 ? [{ k: 'pagatoDa', l: 'Chi ha pagato?', t: 'pillole', o: optPersone(t) }] : []), ...(hot ? [{ k: 'ora', l: 'Ora di arrivo', t: 'time', meta: 1 }, { k: 'oraFine', l: 'Ora di uscita', t: 'time', meta: 1 }] : []), ...(auto ? [{ k: 'indirizzo', l: 'Indirizzo' }] : []), { k: 'contatto', l: 'Telefono', t: 'tel' }, CAMPO_LINK, { k: 'note', l: 'Note', t: 'testo', righe: 2 }],
     via: x && (() => elimina('prenotazioni', id, x.titolo)),
     async salva(o, fd, err) {
       if (o.dataFine && o.dataFine < o.data) { err('dataFine', 'Questo giorno è prima dell’altro.'); return false; } if (!linkOk(o, err)) return false;
-      const file = await fileScelto(x); if (!file) return false; const titolo = viag ? `${o.da} → ${o.a}` : o.titolo;
+      const file = await fileScelto(x); if (!file) return false; if (luogo) o.indirizzo = String(fd.get('indirizzo') || '').trim(); const p = luogo && posto(), titolo = viag ? `${o.da} → ${o.a}` : o.titolo;
       const n = salva('prenotazioni', { tra: [], lat: null, lng: null, indirizzo: '', ...x, ...pulisci(o, 'da', 'a'), titolo, file, tipo: k, v: t.id, stato: 'confermata', prezzo: +o.prezzo || 0, pagatoDa: o.pagatoDa || x?.pagatoDa || 'me', dataPag: x?.dataPag || (oggi() < t.inizio ? oggi() : o.data < oggi() ? o.data : oggi()), tasso: x && x.valuta === o.valuta ? x.tasso : cambio(o.valuta, t.valuta, tassi()) });
-      if (!viag && !auto) conPosizione('prenotazioni', n, x); if (tp) togli('tappe', da);
-      avviso(x ? 'Fatto' : 'Salvato. Lo trovi anche nel programma'); if (rotta().sez !== 'biglietti') vai(t.id, 'biglietti');
+      if (tp) togli('tappe', da); const bene = x ? 'Fatto.' : 'Salvato. Lo trovi anche nel programma.'; if (luogo) conPosizione('prenotazioni', n, p, bene); else avviso(bene); if (rotta().sez !== 'biglietti') vai(t.id, 'biglietti');
     }
   });
 };

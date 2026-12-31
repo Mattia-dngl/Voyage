@@ -35,7 +35,7 @@ async function curaViaggio(t) {
   if (!haCoord(t) && !presto('citta' + t.id, 10)) try { const l = await cercaCitta(t.destinazione), x = l.find(y => t.paese && y.paese === t.paese) || l[0], ora = trova('viaggi', t.id); if (x && ora?.destinazione === t.destinazione) t = cambia('viaggi', t.id, { lat: x.lat, lng: x.lng, fuso: x.fuso, paese: ora.paese || x.paese, ...(ora.paese || ora.fotoId ? {} : { foto: copertina(t.destinazione, x.paese) }) }); } catch {}
   aggiornaMeteo(t);
 }
-function cercaPunti(t) { for (const r of ['tappe', 'prenotazioni']) for (const x of di(r, t)) if (!haCoord(x) && !VIAGGIANO.includes(x.tipo) && x.tipo !== 'auto' && !presto('pos' + x.id, 30)) trovaPosizione(r, x.id); }
+function cercaPunti(t) { for (const r of ['tappe', 'prenotazioni']) for (const x of di(r, t)) if (!haCoord(x) && !x.senzaPosto && !VIAGGIANO.includes(x.tipo) && x.tipo !== 'auto' && !presto('pos' + x.id, 30)) trovaPosizione(r, x.id); }
 
 /* Azioni: data-a="nome" */
 const tDi = d => trova('viaggi', d.v || d.id) || trova('viaggi', rotta().v);
@@ -121,7 +121,7 @@ FOGLI.consegna = ({ titolo, testo, bottone, file, poi }) => { mostra(titolo, h`<
   document.addEventListener('dragover', e => { const m = inMano && meta(e); pulisciMeta(); if (m) { e.preventDefault(); m.classList.add('sopra-g'); } });
   document.addEventListener('drop', e => { const m = inMano && meta(e), x = m && trova('tappe', inMano); if (m) e.preventDefault(); if (x && x.data !== m.dataset.g) spostaTappa(x.id, m.dataset.g); });
   document.addEventListener('dragend', () => { inMano = null; pulisciMeta(); });
-  const f = $('#foglio'); f.addEventListener('close', () => { aperto = null; f.classList.remove('intero'); document.body.append($('#avviso')); $('#f-dentro').innerHTML = ''; }); f.addEventListener('mousedown', e => { if (e.target === f && !$('#mod')) chiudi(); });
+  const f = $('#foglio'); f.addEventListener('close', () => { if (f.open) return; aperto = null; f.classList.remove('intero'); document.body.append($('#avviso')); $('#f-dentro').innerHTML = ''; }); f.addEventListener('mousedown', e => { if (e.target === f && !$('#mod')) chiudi(); });
   window.addEventListener('hashchange', () => { if (f.open) chiudi(); chatStato.err = ''; locale.cat = ''; if (rotta().sez !== 'programma') locale.verso = locale.errPos = ''; ridisegna(); });
   // Quando si torna nell'app si aggiornano conto alla rovescia, meteo e cambi.
   document.addEventListener('visibilitychange', () => { if (document.hidden || modo !== 'pronto') return; ridisegna(); controllaRisposta(); aggiornaCambi(); const t = trova('viaggi', rotta().v); if (t) aggiornaMeteo(t); });

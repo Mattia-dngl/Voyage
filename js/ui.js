@@ -50,6 +50,7 @@ function campo(c, v) {
   else if (c.t === 'piu') return h`<fieldset class="campo"><legend>${c.l}</legend><div class="pillole">${Object.entries(c.o).map(([k, n]) => h`<label><input type="checkbox" name="${c.k}" id="${id}-${k}" value="${k}" ${(x || []).includes(k) && new Html('checked')}><span>${n}</span></label>`)}</div>${c.aiuto && h`<small>${c.aiuto}</small>`}</fieldset>`;
   else if (c.t === 'si') return h`<label class="interr"><input type="checkbox" id="${id}" name="${c.k}" ${x && new Html('checked')}><span class="leva"></span><span>${c.l}${c.aiuto && h`<small>${c.aiuto}</small>`}</span></label>`;
   else if (c.t === 'citta') return h`<div class="campo"><label for="${id}">${c.l}</label><input id="${id}" name="${c.k}" type="text" value="${x}" placeholder="${c.ph}" autocomplete="off" autocapitalize="words" enterkeyhint="done" required><div class="citta" id="citta" role="group" aria-label="Città trovate" aria-live="polite"></div><small class="err" id="${id}-err" role="alert"></small></div>`;
+  else if (c.t === 'posto') return h`<div class="campo"><label for="${id}">${c.l}</label><input id="${id}" name="${c.k}" type="text" value="${x}" placeholder="${c.ph}" autocomplete="off" enterkeyhint="done" required><small class="err" id="${id}-err" role="alert"></small><div class="citta" id="posto" role="group" aria-label="Posto sulla mappa" aria-live="polite"></div></div><div class="campo" id="riga-via" hidden><label for="c-indirizzo">In che via è? <i>se la sai</i></label><input id="c-indirizzo" name="indirizzo" type="text" value="${v?.indirizzo || ''}" placeholder="Es. Via Roma 10" autocomplete="off" enterkeyhint="done"><div class="citta" id="posto-via" role="group" aria-label="Vie trovate" aria-live="polite"></div></div>`;
   else if (c.t === 'file') return h`<div class="campo"><label for="${id}">${c.l}</label><label class="prendi-file" for="${id}">${ico('foto')}<span id="${id}-nome">${c.ph || 'Scegli foto o PDF'}</span></label><input type="file" id="${id}" class="nascosto" accept="${c.solo || 'image/*,application/pdf'}">${c.aiuto && h`<small>${c.aiuto}</small>`}</div>`;
   else if (c.t === 'foto') return h`<fieldset class="campo"><legend>${c.l}</legend><div class="foto-scelta">${Object.entries(FOTO).map(([k, n]) => h`<label><input type="radio" name="${c.k}" id="${id}-${k}" value="${k}" ${x === k && new Html('checked')}><img src="img/${k}.jpg" alt="${n}" loading="lazy"></label>`)}</div></fieldset>`;
   else if (c.t === 'html') return c.html;
@@ -82,6 +83,35 @@ function modulo({ titolo, sotto, campi, altri = [], v, salva: fatto, bottone = '
     try { const r = await fatto(o, fd, errore); if (r !== false) chiudi(); } finally { b.disabled = false; }
   };
   pronto?.(f);
+}
+// Ricerca guidata: si scrive il nome, si tocca il posto giusto e la via si compila da sola. Dice sempre se il posto è stato trovato.
+function guidaPosto(f, t, x, genere) {
+  const nome = f.titolo, via = f.indirizzo, box = $('#posto'), box2 = $('#posto-via'), riga = $('#riga-via'), parole = s => norm(s).split(/[^a-z0-9]+/).filter(w => w.length > 3);
+  let scelta = haCoord(x) ? { nome: x.titolo, indirizzo: x.indirizzo, lat: x.lat, lng: x.lng } : null, giro = 0, attesa, trovati = [], cercato = '', guasto = false;
+  const righe = (b, l, coda) => { b.l = l; b.innerHTML = h`<small>È uno di questi? Toccalo.</small>${l.map((y, k) => h`<button type="button" data-k="${k}">${ico('pin')}<span><b>${y.nome}</b><small>${y.indirizzo}${y.lontano > 60 && ` · a ${kmTesto(y.lontano)} da ${t.destinazione}`}</small></span></button>`)}${coda && h`<button type="button" class="altro-p" data-no="1">${ico('x')}<span>Non è tra questi</span></button>`}`; };
+  const preso = () => { riga.hidden = true; box2.innerHTML = ''; box.innerHTML = h`<div class="preso-p">${ico('okc')}<span><b>Trovato sulla mappa</b><small>${scelta.indirizzo || scelta.nome}</small></span><button type="button" class="btn chiaro mini" data-cambia="1">Cambia</button></div>`; };
+  const manca = () => { riga.hidden = false; box.innerHTML = h`<div class="manca-p">${ico('info')}<span><b>${guasto ? 'Adesso non riesco a cercare' : 'Non l’ho trovato'}</b><small>${guasto ? 'Guarda se hai internet. Puoi salvare lo stesso: lo cerco io più tardi.' : 'Scrivi la via qui sotto. Oppure salva lo stesso: resta nel programma, ma non sulla mappa.'}</small></span></div><button type="button" data-meglio="1">${ico('cerca')}<span><b>Cerca meglio</b><small>Provo in un altro modo</small></span></button>`; };
+  const cerca = (i, b, meglio) => {
+    clearTimeout(attesa); const q = i.value.trim(), mio = ++giro; if (q.length < 3) { b.innerHTML = ''; if (b === box) { trovati = []; cercato = ''; } return; }
+    const vai = async () => {
+      if (!b.innerHTML || meglio) b.innerHTML = h`<p class="cerco">${ico('cerca')}Cerco…</p>`; let l = [], ko = false; try { l = await (meglio ? cercaMeglio(q, t) : cercaPosti(q, t, b === box ? genere : '')); } catch { ko = true; }
+      if (mio !== giro || !b.isConnected) return; guasto = ko; if (b === box) { trovati = l; cercato = ko ? '' : q; }
+      if (l.length) righe(b, l, b === box); else if (b === box) manca(); else b.innerHTML = h`<small>${ko ? 'Adesso non riesco a cercare.' : 'Questa via non la trovo. Controlla come è scritta.'}</small>${meglio ? '' : h`<button type="button" data-meglio="1">${ico('cerca')}<span><b>Cerca meglio</b></span></button>`}`;
+    }; if (meglio) vai(); else attesa = setTimeout(vai, 450);
+  };
+  const tocca = (b, i) => e => {
+    const k = e.target.closest('button'); if (!k) return;
+    if (k.dataset.k) { giro++; clearTimeout(attesa); const y = b.l[+k.dataset.k]; if (i === nome && norm(y.nome).includes(norm(i.value.trim()))) nome.value = y.nome; via.value = y.indirizzo; scelta = { ...y, nome: nome.value }; nome.dispatchEvent(new Event('change')); preso(); }
+    else if (k.dataset.cambia) { scelta = null; via.value = ''; box.innerHTML = ''; cerca(nome, box); }
+    else if (k.dataset.no) { trovati = []; guasto = false; manca(); via.focus(); }
+    else if (k.dataset.meglio) cerca(i, b, true);
+  };
+  box.onclick = tocca(box, nome); box2.onclick = tocca(box2, via);
+  nome.addEventListener('input', () => { if (scelta) { const p = parole(scelta.nome); if (!p.length || parole(nome.value).some(w => p.includes(w))) return; scelta = null; via.value = ''; } cerca(nome, box); });
+  via.addEventListener('input', () => cerca(via, box2));
+  if (scelta) preso(); else if (x?.senzaPosto) manca(); else if (nome.value) { riga.hidden = !via.value; cerca(nome, box); }
+  // Se il nome è scritto uguale a un solo posto trovato, vale come scelto.
+  return () => { const q = nome.value.trim(), u = trovati.filter(y => norm(y.nome) === norm(q) && y.lontano < 120); giro++; clearTimeout(attesa); const s = scelta || (!via.value.trim() && u.length === 1 ? u[0] : null); return { scelta: s, visto: !!cercato && norm(cercato) === norm(q) && !via.value.trim() }; };
 }
 function conferma(titolo, testo, bottone, fai) {
   mostra(titolo, h`<p class="lead">${testo}</p>`, h`<button type="button" class="btn chiaro" data-a="chiudi">No, torna indietro</button><button type="button" class="btn rosso-pieno" id="si">${bottone}</button>`);
