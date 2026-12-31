@@ -2,7 +2,7 @@
 // Aggiorna in sw.js l'elenco dei file e la versione, così i telefoni si accorgono della novità.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-const radice = new URL('..', import.meta.url), fuori = /^(\.|sw\.js|README|strumenti|prove|licenze)/;
+const radice = new URL('..', import.meta.url), fuori = /^(\.|sw\.js|README|strumenti|prove|licenze|s$)/;
 const lista = (d = '') => readdirSync(new URL('./' + d, radice), { withFileTypes: true }).filter(x => d || !fuori.test(x.name)).flatMap(x => x.isDirectory() ? lista(d + x.name + '/') : [d + x.name]);
 const file = lista().sort(), sw = new URL('sw.js', radice), s = readFileSync(sw, 'utf8'), h = createHash('sha256');
 for (const f of file) h.update(f).update(readFileSync(new URL('./' + f, radice)));
