@@ -34,5 +34,5 @@ VISTE.impostazioni = () => {
   <div class="card pad"><h2>Preferenze</h2><dl class="dati"><div><dt>Moneta</dt><dd>${p.valuta}</dd></div><div><dt>Come ti piace viaggiare</dt><dd>${p.preferenze || 'Non l’hai ancora scritto'}</dd></div></dl><button class="btn chiaro" data-a="apri" data-f="profilo">${ico('matita')}Modifica</button></div>
   <div class="card pad"><h2>Aggiornamenti</h2><p class="muto">Quando c’è una versione nuova compare in alto il tasto Aggiorna.</p><button class="btn chiaro" data-a="cercaNovita">${ico('ricarica')}Controlla adesso</button></div>
   ${installata() ? '' : h`<div class="card pad"><h2>Metti Voyage nella schermata Home</h2>${guidaInstalla()}${iOS && S.viaggi.length ? h`<p class="nota">Prima salva una copia: l’app con l’icona parte vuota e la riprendi da lì.</p>` : ''}</div>`}</div>
-  <p class="nota">Città e meteo: Open-Meteo e GeoNames. Cambi: Frankfurter. Mappe e luoghi: © OpenStreetMap contributors. A questi servizi arrivano solo nomi di luoghi e posizioni, mai i tuoi documenti.</p>`;
+  <p class="nota">Città e meteo: Open-Meteo e GeoNames. Cambi: Frankfurter. Mappe e luoghi: © OpenStreetMap contributors. Percorsi: FOSSGIS, che riceve anche la tua posizione se tocchi «Come ci arrivo». A questi servizi arrivano solo nomi di luoghi e posizioni, mai i tuoi documenti.</p>`;
 };

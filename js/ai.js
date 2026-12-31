@@ -1,5 +1,5 @@
 // L'assistente: cosa sa, cosa può fare nell'app e le conversazioni.
-const chatStato = { bozza: {}, attesa: null, parziale: '', ctl: null, err: '', errDi: '', v: undefined };
+const chatStato = { bozza: {}, attesa: null, parziale: '', ctl: null, err: '', errDi: '', v: undefined, segno: 0 };
 
 // Quello che l'assistente sa del viaggio. Codici di prenotazione, telefoni, note e file restano fuori.
 function contesto(t) {
@@ -74,27 +74,43 @@ const viaggioDi = c => { const v = trova('chat', c)?.v; return v ? trova('viaggi
 const vaiChat = (v, id) => { location.hash = v ? `#v-${v}-assistente-${id}` : '#assistente-' + id; };
 function salvaMsg(id, v, m) { const c = trova('chat', id); return salva('chat', { id, v: v || '', titolo: taglia(m.t.replace(/\s+/g, ' '), 70), ...c, quando: Date.now(), msgs: [...(c?.msgs || []), m].slice(-60) }); }
 // id vuoto: comincia una conversazione nuova.
-async function invia(t, testo, id, titolo) {
+async function invia(t, testo, id, titolo, volte) {
   testo = testo.trim(); if (!testo) return; 
   if (chatStato.attesa) return avviso('Sto ancora rispondendo a un’altra domanda. Aspetta un attimo.', null, 'info');
   const v = t?.id || '', nuova = !id; if (nuova) id = nuovoId();
   const prop = [], prima = messaggi(id).filter(m => m.t).slice(-16).map(m => ({ role: m.r === 'u' ? 'user' : 'assistant', content: m.t })); while (prima[0]?.role === 'assistant') prima.shift();
   Object.assign(chatStato, { err: '', attesa: id, parziale: '', ctl: new AbortController() }); chatStato.bozza[nuova ? 'nuova' : id] = '';
-  salvaMsg(id, v, { r: 'u', t: testo, o: Date.now() }); if (titolo && nuova) cambia('chat', id, { titolo }); if (nuova) vaiChat(v, id); scendi(true);
+  salvaMsg(id, v, { r: 'u', t: testo, o: Date.now(), attende: (volte || 0) + 1 }); if (titolo && nuova) cambia('chat', id, { titolo }); if (nuova) vaiChat(v, id); scendi(true);
   if (!chiaveAI()) { chatStato.attesa = null; ridisegna(); return; } // la domanda resta lì e parte appena si attiva l'assistente
   const ancora = () => !!trova('chat', id); // la conversazione potrebbe essere stata eliminata nel frattempo
   try {
-    const r = await chiediAI({ istruzioni: t ? regoleViaggio(t, id) : regoleGenerali(), input: [...prima, { role: 'user', content: testo }], strumenti: t ? strumentiViaggio(t, prop) : strumentiGenerali(prop), segnale: chatStato.ctl.signal, suTesto: x => { chatStato.parziale = x; const e = $('#parziale'); if (e && rottaChat() === id) { e.innerHTML = md(x); scendi(); } } });
-    if (ancora()) salvaMsg(id, v, { r: 'a', t: (r.testo || (prop.length ? 'Ecco qui.' : 'Non ho una risposta. Prova a chiederlo in un altro modo.')) + (r.tagliato ? '\n\n(La risposta era troppo lunga: chiedimi una parte alla volta.)' : ''), o: Date.now(), prop, fonti: r.fonti.slice(0, 5) });
+    const r = await conSegno(() => chiediAI({ istruzioni: t ? regoleViaggio(t, id) : regoleGenerali(), input: [...prima, { role: 'user', content: testo }], strumenti: t ? strumentiViaggio(t, prop) : strumentiGenerali(prop), segnale: chatStato.ctl.signal, suTesto: x => { chatStato.parziale = x; chatStato.segno++; const e = $('#parziale'); if (e && rottaChat() === id) { e.innerHTML = md(x); scendi(); } } }));
+    if (ancora()) salvaMsg(id, v, { r: 'a', t: (r.testo || (prop.length ? 'Ecco qui.' : 'Non ho una risposta. Prova a chiederlo in un altro modo.')) + (r.tagliato ? '\n\n(La risposta era troppo lunga: chiedimi una parte alla volta.)' : ''), o: Date.now(), prop, fonti: r.fonti.slice(0, 5) }); if (ancora() && rottaChat() !== id) avviso('Ho risposto alla tua domanda: la trovi in Assistente', null, 'stelle');
   } catch (e) {
+    if (chatStato.ripresa || e?.codice === 'rete') { chatStato.ripresa = false; return; } // la domanda resta salvata e riparte da sola
+    if (e?.name === 'AbortError') nonAttende(id);
     if (e?.name !== 'AbortError') { console.error(e); chatStato.err = errAI(e); chatStato.errDi = id; }
     if (ancora() && (chatStato.parziale || prop.length)) salvaMsg(id, v, { r: 'a', t: chatStato.parziale || 'Ecco qui.', o: Date.now(), prop });
     else if (e?.name !== 'AbortError') { const c = trova('chat', id); if (c && c.msgs.at(-1)?.r === 'u') salva('chat', { ...c, msgs: c.msgs.slice(0, -1) }); if (!chatStato.bozza[id]) chatStato.bozza[id] = testo; }
-  } finally { chatStato.attesa = null; chatStato.parziale = ''; ridisegna(); scendi(); }
+  } finally { chatStato.attesa = null; chatStato.parziale = ''; ridisegna(); scendi(); setTimeout(riprendiSospese, 1500); }
 }
 // Domanda scritta prima di attivare l'assistente.
 const daCollegare = id => !chiaveAI() && messaggi(id).at(-1)?.r === 'u';
-function riprendi(id) { const c = trova('chat', id), m = c?.msgs.at(-1); if (m?.r !== 'u' || chatStato.attesa) return; salva('chat', { ...c, msgs: c.msgs.slice(0, -1) }); invia(viaggioDi(id), m.t, id); }
+function riprendi(id) { const c = trova('chat', id), m = c?.msgs.at(-1); if (m?.r !== 'u' || chatStato.attesa) return; salva('chat', { ...c, msgs: c.msgs.slice(0, -1) }); invia(viaggioDi(id), m.t, id, '', m.attende); }
+
+/* Domande rimaste a metà. Con il telefono spento iPhone ferma l'app: la domanda resta salvata e riparte da sola quando si torna. */
+const sospesa = id => { const m = messaggi(id).at(-1); return m?.r === 'u' && m.attende && chiaveAI() && chatStato.attesa !== id ? m : null; };
+function nonAttende(id) { const c = trova('chat', id), m = c?.msgs.at(-1); if (m?.attende) { const { attende, ...x } = m; salva('chat', { ...c, msgs: [...c.msgs.slice(0, -1), x] }); } }
+// Segnala alle altre schede aperte che questa sta già rispondendo.
+const conSegno = f => navigator.locks ? navigator.locks.request('voyage-ai', { mode: 'shared' }, f) : f();
+async function riprendiSospese() {
+  if (document.hidden || !navigator.onLine || chatStato.attesa || !chiaveAI()) return;
+  const c = S.chat.filter(x => (sospesa(x.id)?.attende || 9) < 4).sort((a, b) => b.quando - a.quando)[0]; if (!c) return;
+  if (navigator.locks && (await navigator.locks.query()).held.some(l => l.name === 'voyage-ai')) return;
+  if (!chatStato.attesa && sospesa(c.id)) riprendi(c.id);
+}
+// Al ritorno la connessione può essere morta senza dirlo: se per 20 secondi non arriva niente si ricomincia.
+function controllaRisposta() { const id = chatStato.attesa, n = chatStato.segno, ctl = chatStato.ctl; if (!id) return riprendiSospese(); setTimeout(() => { if (!document.hidden && chatStato.ctl === ctl && chatStato.attesa === id && chatStato.segno === n) { chatStato.ripresa = true; ctl.abort(); } }, 20000); }
 const rottaChat = () => rotta().c || null;
 // Segue la risposta solo se chi legge è già in fondo.
 const scendi = forza => { if (!rottaChat()) return; const f = document.documentElement; if (forza || f.scrollHeight - f.scrollTop - f.clientHeight < 260) requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, f.scrollHeight))); };
@@ -160,6 +176,7 @@ function vistaChat(t, id) {
   return h`<div class="chat">${t ? '' : h`<div class="chat-testa"><h1>Assistente</h1>${S.viaggi.length ? h`<button class="btn chiaro mini" data-a="apri" data-f="collegaChat" data-id="${id}">${ico('valigia')}Collega a un viaggio</button>` : ''}</div>`}
   <div class="msgs">${c.msgs.map(m => h`<div class="msg ${m.r}"><div>${m.t && h`<div class="bolla">${m.r === 'a' ? md(m.t) : m.t}</div>`}${(m.prop || []).map((p, i) => cardProposta(t, m, p, i))}${m.fonti?.length ? h`<p class="fonti">Fonti: ${m.fonti.map((f, i) => h`${i ? ' · ' : ''}<a href="${linkFuori(f.url)}" target="_blank" rel="noopener">${f.title || f.url}</a>`)}</p>` : ''}</div></div>`)}
   ${at ? h`<div class="msg a"><div><div class="bolla" id="parziale">${chatStato.parziale ? md(chatStato.parziale) : h`<span class="puntini" role="status" aria-label="Sto pensando"><i></i><i></i><i></i></span>`}</div></div></div>` : ''}${chatStato.err && chatStato.errDi === id ? h`<p class="err" role="alert">${chatStato.err}</p>` : ''}</div>
+  ${at ? h`<p class="nota centro">Puoi anche chiudere l’app: la domanda resta salvata e finisco quando torni.</p>` : sospesa(id) ? h`<div class="card pad collega"><h3>La tua domanda è salvata</h3><p class="muto">${navigator.onLine ? 'La risposta si è interrotta. Tocca qui per averla.' : 'Non c’è internet. Rispondo da solo appena torna.'}</p><button class="btn blu" data-a="riprova" data-id="${id}">${ico('ricarica')}Rispondi adesso</button></div>` : ''}
   ${daCollegare(id) ? h`<div class="card pad collega"><h3>Attiva l’assistente per avere la risposta</h3><p class="muto">È gratis e si fa una volta sola. Poi ti rispondo sempre qui.</p><button class="btn blu" data-a="apri" data-f="chiave">${ico('stelle')}Attiva gratis</button></div>` : ''}<div class="scrivi">${scriviChat(t?.id || '', id, at)}</div></div>`;
 }
 V.assistente = t => { const c = rottaChat(); return c ? vistaChat(t, c) : paginaAssistente(t); };

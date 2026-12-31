@@ -27,7 +27,7 @@ function disegna() {
   const ch = $('#chat-in'); if (ch) altezza(ch);
   if (nuova) { m.classList.remove('entra'); void m.offsetWidth; m.classList.add('entra'); window.scrollTo(0, 0); ultima = modo === 'carico' ? '' : chiave; $('.giorni [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); if (rottaChat() && messaggi(rottaChat()).length) scendi(true); if (t) curaViaggio(t); }
   else { m.classList.remove('entra'); [...m.querySelectorAll('.giorni,.chips,.m-giorni')].forEach((e, i) => { if (scorr[i]) e.scrollLeft = scorr[i]; }); if (tieni) { const e = document.getElementById(tieni.id); if (e) { e.focus({ preventScroll: true }); try { e.setSelectionRange(tieni.a, tieni.b); } catch {} } } }
-  const posto = $('#posto-mappa'); if (posto && datiMappa) accendiMappa(posto, datiMappa.punti, [datiMappa.punti], datiMappa.centro);
+  const posto = $('#posto-mappa'); if (posto && datiMappa) accendiMappa(posto, datiMappa);
 }
 const altezza = x => { x.style.height = 'auto'; x.style.height = Math.min(x.scrollHeight, 160) + 'px'; };
 // All'apertura di un viaggio completa quello che mancava, per esempio perché era stato creato senza internet.
@@ -41,11 +41,21 @@ function cercaPunti(t) { for (const r of ['tappe', 'prenotazioni']) for (const x
 const tDi = d => trova('viaggi', d.v || d.id) || trova('viaggi', rotta().v);
 const rapidi = d => /^[pq]-/.test(d.id);
 const scegliFile = (accept, poi) => { const i = $('#file'); i.accept = accept; i.value = ''; i.onchange = () => { if (i.files[0]) poi(i.files[0]); }; i.click(); };
+const allaMappa = () => $('.g-testa')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+const trovaTappa = id => { const t = trova('viaggi', rotta().v); return t && agenda(t, S.tappe, S.prenotazioni).find(x => x.id === id && haCoord(x)); };
 const A = {
   apri: d => apri(d.f, { ...d }), chiudi: () => chiudi(), ricarica: () => location.reload(), vai: d => vai(d.v, d.sez),
   usaBrowser: () => { locale.nelBrowser = true; ridisegna(); },
   salta: d => { const t = trova('viaggi', d.id); cambia('viaggi', d.id, { saltati: { ...t.saltati, [d.k]: true } }); },
-  vista: d => { locale.vista = d.k; ridisegna(); if (d.k === 'mappa') cercaPunti(trova('viaggi', rotta().v)); }, giorno: d => { locale.giorno[rotta().v] = d.g; ridisegna(); },
+  vista: d => { locale.vista = d.k; ridisegna(); if (d.k === 'mappa') cercaPunti(trova('viaggi', rotta().v)); }, giorno: d => { locale.giorno[rotta().v] = d.g; locale.verso = locale.sel = ''; ridisegna(); },
+  mostraPunto: d => { locale.sel = d.id; ridisegna(); setTimeout(() => { const s = mappaSegni[d.id]; if (s) mappaL.panTo(s.getLatLng()); allaMappa(); }, 60); },
+  modoGiro: d => { locale.modoGiro = d.k; ridisegna(); }, modoVerso: d => { locale.modoVerso = d.k; ridisegna(); }, viaVerso: () => { locale.verso = locale.errPos = ''; ridisegna(); },
+  comeArrivo: async d => {
+    const x = trovaTappa(d.id); if (!x) return; if (aperto) chiudi(); if (x.data) locale.giorno[x.v] = x.data; Object.assign(locale, { vista: 'mappa', verso: d.id, sel: d.id, errPos: '', modoVerso: '' });
+    if (rotta().sez !== 'programma') vai(x.v, 'programma'); ridisegna(); setTimeout(allaMappa, 80);
+    try { await miaPosizione(); } catch (e) { locale.errPos = e; io = null; } ridisegna();
+  },
+  doveSono: async () => { avviso('Cerco dove sei…', null, 'mira'); try { await miaPosizione(); locale.vediMe = true; ridisegna(); $('#avviso').classList.remove('su'); setTimeout(() => mappaL.setView([io.lat, io.lng], Math.max(15, mappaL.getZoom())), 60); } catch (e) { avviso(e === 'permesso' ? 'Consenti la posizione nelle impostazioni del telefono e riprova.' : 'Non riesco a trovare dove sei. Riprova.', null, 'attento'); } },
   lista: d => { locale.lista = d.k; ridisegna(); }, cat: d => { locale.cat = locale.cat === d.k ? '' : d.k; ridisegna(); },
   tappa: d => rapidi(d) ? apri('dettaglio', { r: 'prenotazioni', id: d.id.slice(2) }) : apri('vediTappa', { id: d.id }),
   spostaA: d => { chiudi(); spostaTappa(d.id, d.g); }, viaTappa: d => elimina('tappe', d.id, trova('tappe', d.id).titolo),
@@ -77,7 +87,7 @@ const A = {
   slot: d => { const s = propDi(rottaChat(), +d.o, +d.i)?.dati[0].orari[+d.k]; if (s) accettaSlot(rottaChat(), +d.o, +d.i, s); },
   slotNo: d => segnaProp(rottaChat(), +d.o, +d.i, { no: true }),
   slotAltro: d => { const c = rottaChat(), t = viaggioDi(c), x = propDi(c, +d.o, +d.i)?.dati[0]; if (!t || !x) return; modulo({ titolo: x.titolo, sotto: 'Quando lo mettiamo?', v: x.orari[0], bottone: 'Aggiungi', campi: [{ k: 'data', l: 'Che giorno?', t: 'scelta', o: Object.fromEntries(giorniViaggio(t).filter(g => g >= oggi()).map(g => [g, giornoLungo(g)])) }, { k: 'ora', l: 'A che ora?', t: 'time', req: 1, manca: 'Scegli l’ora.' }], salva(o, fd, err) { const no = slotOk(t, o.data, o.ora); if (no) { err('ora', no.replace(/^il \S+ alle/, 'Alle').replace(/^q/, 'Q').replace(/^g/, 'G') + '.'); return false; } accettaSlot(c, +d.o, +d.i, { data: o.data, ora: o.ora }); } }); if (!$('#foglio').open) $('#foglio').showModal(); },
-  ferma: () => chatStato.ctl?.abort(), viaChat: d => { const x = togli('chat', d.id); if (x) avviso('Conversazione eliminata', () => salva('chat', x)); },
+  ferma: () => chatStato.ctl?.abort(), riprova: d => riprendi(d.id), viaChat: d => { const x = togli('chat', d.id); if (x) avviso('Conversazione eliminata', () => salva('chat', x)); },
   accetta: d => accetta(rottaChat(), +d.o, +d.i)
 };
 FOGLI.consegna = ({ titolo, testo, bottone, file, poi }) => { mostra(titolo, h`<p class="lead">${testo}</p>`, h`<button type="button" class="btn verde" id="dai">${ico('carica')}${bottone}</button>`); $('#dai').onclick = async () => { if (await consegna(file)) { chiudi(); poi?.(); avviso('Fatto'); } }; };
@@ -112,11 +122,12 @@ FOGLI.consegna = ({ titolo, testo, bottone, file, poi }) => { mostra(titolo, h`<
   document.addEventListener('drop', e => { const m = inMano && meta(e), x = m && trova('tappe', inMano); if (m) e.preventDefault(); if (x && x.data !== m.dataset.g) spostaTappa(x.id, m.dataset.g); });
   document.addEventListener('dragend', () => { inMano = null; pulisciMeta(); });
   const f = $('#foglio'); f.addEventListener('close', () => { aperto = null; f.classList.remove('intero'); document.body.append($('#avviso')); $('#f-dentro').innerHTML = ''; }); f.addEventListener('mousedown', e => { if (e.target === f && !$('#mod')) chiudi(); });
-  window.addEventListener('hashchange', () => { if (f.open) chiudi(); chatStato.err = ''; locale.cat = ''; ridisegna(); });
+  window.addEventListener('hashchange', () => { if (f.open) chiudi(); chatStato.err = ''; locale.cat = ''; if (rotta().sez !== 'programma') locale.verso = locale.errPos = ''; ridisegna(); });
   // Quando si torna nell'app si aggiornano conto alla rovescia, meteo e cambi.
-  document.addEventListener('visibilitychange', () => { if (document.hidden || modo !== 'pronto') return; ridisegna(); aggiornaCambi(); const t = trova('viaggi', rotta().v); if (t) aggiornaMeteo(t); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden || modo !== 'pronto') return; ridisegna(); controllaRisposta(); aggiornaCambi(); const t = trova('viaggi', rotta().v); if (t) aggiornaMeteo(t); });
   setInterval(() => { if (!document.hidden && !$('#main').contains(document.activeElement)) ridisegna(); }, 60000);
-  document.documentElement.classList.toggle('ios', iOS); disegna(); avvia().then(() => { if (modo !== 'pronto') return; if (trova('impostazioni', 'ponte')) togli('impostazioni', 'ponte'); tornaDaAttivazione(); });
+  document.documentElement.classList.toggle('ios', iOS); disegna(); avvia().then(() => { if (modo !== 'pronto') return; if (trova('impostazioni', 'ponte')) togli('impostazioni', 'ponte'); tornaDaAttivazione(); riprendiSospese(); });
+  window.addEventListener('online', () => { ridisegna(); controllaRisposta(); }); window.addEventListener('offline', () => ridisegna());
 
   // Funziona senza internet. Quando c'è una versione nuova compare in alto il pulsante Aggiorna.
   if ('serviceWorker' in navigator && window.isSecureContext) {

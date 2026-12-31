@@ -87,9 +87,9 @@ async function richiestaGratis(corpo, segnale, suTesto, modelli = MODELLO.gratis
     if (e.codice === 'modello' && modelli.length > 1) return richiestaGratis(corpo, segnale, suTesto, ['openrouter/free']); // l'elenco dei modelli gratis cambia spesso
     throw e;
   }
-  const l = r.body.getReader(), dec = new TextDecoder(), ch = []; let resto = '', testo = '', fine = '';
+  const l = r.body.getReader(), dec = new TextDecoder(), ch = []; let resto = '', testo = '', fine = '', chiuso = false;
   const riga = s => {
-    if (!s.startsWith('data:') || s.slice(5).trim() === '[DONE]') return; let ev; try { ev = JSON.parse(s.slice(5)); } catch { return; }
+    chatStato.segno++; if (!s.startsWith('data:')) return; if (s.slice(5).trim() === '[DONE]') { chiuso = true; return; } let ev; try { ev = JSON.parse(s.slice(5)); } catch { return; }
     const c = ev.choices?.[0], err = ev.error || c?.error; if (err) throw erroreGratis(+err.code || 500, err.message);
     if (c?.delta?.content) { testo += c.delta.content; suTesto?.(testo); }
     for (const t of c?.delta?.tool_calls || []) { const x = ch[t.index ?? 0] ??= { id: '', type: 'function', function: { name: '', arguments: '' } }; if (t.id) x.id = t.id; if (t.function?.name) x.function.name = t.function.name; x.function.arguments += t.function?.arguments || ''; }
@@ -98,6 +98,7 @@ async function richiestaGratis(corpo, segnale, suTesto, modelli = MODELLO.gratis
   try { for (;;) { const { done, value } = await l.read(); if (done) break; resto += dec.decode(value, { stream: true }); const p = resto.split('\n'); resto = p.pop(); p.forEach(x => riga(x.trim())); } if (resto) riga(resto.trim()); }
   catch (e) { throw e?.codice || e?.name === 'AbortError' ? e : guasto('rete'); }
   if (!fine && !testo && !ch.length) throw guasto('occupata');
+  if (!fine && !chiuso) throw guasto('rete'); // risposta tagliata a metà, per esempio perché il telefono si è spento
   return { testo: testo.trim(), chiamate: ch.filter(x => x?.function.name).map((x, i) => ({ ...x, id: x.id || 'c' + i })), fine };
 }
 async function giroGratis({ istruzioni, input, strumenti: st, suTesto, segnale }) {

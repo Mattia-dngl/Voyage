@@ -41,6 +41,29 @@ function trovaPosizione(r, id) {
   }).catch(() => {});
 }
 
+/* Percorsi sulle strade: servizio gratuito di FOSSGIS (OpenStreetMap), al massimo una richiesta al secondo */
+const percorsi = new Map(); let filaPercorsi = Promise.resolve(), ultimoPercorso = 0;
+// Restituisce subito quello che c'è: un percorso, 'attesa' oppure 'no'. Quando arriva la risposta la pagina si ridisegna.
+function percorso(punti, modo) {
+  const k = modo + punti.map(x => x.lng.toFixed(5) + ',' + x.lat.toFixed(5)).join(';'), c = percorsi.get(k); if (c && !(c.no && Date.now() - c.no > 60000)) return c.no ? 'no' : c.r || 'attesa';
+  percorsi.set(k, {});
+  filaPercorsi = filaPercorsi.then(async () => {
+    await new Promise(s => setTimeout(s, Math.max(0, 1100 - (Date.now() - ultimoPercorso)))); ultimoPercorso = Date.now();
+    try {
+      const j = await prendi(`https://routing.openstreetmap.de/routed-${modo === 'auto' ? 'car' : 'foot'}/route/v1/driving/${k.slice(modo.length)}?overview=full&geometries=geojson&steps=false`), r = j.routes?.[0];
+      if (!r?.geometry?.coordinates?.length) throw new Error('nessun percorso');
+      percorsi.set(k, { r: { linea: r.geometry.coordinates.map(([a, b]) => [b, a]), km: r.distance / 1000, min: r.duration / 60, tratti: r.legs.map(l => ({ km: l.distance / 1000, min: l.duration / 60 })) } });
+    } catch { percorsi.set(k, { no: Date.now() }); }
+    ridisegna();
+  });
+  return 'attesa';
+}
+const tempoTesto = m => { m = Math.max(1, Math.round(m)); return m < 60 ? m + ' min' : `${Math.floor(m / 60)} h${m % 60 ? ' ' + m % 60 + ' min' : ''}`; };
+// Dove si trova chi usa l'app: si chiede solo quando tocca un pulsante e non si salva.
+let io = null;
+const miaPosizione = () => new Promise((si, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => si(io = { lat: p.coords.latitude, lng: p.coords.longitude }), e => no(e.code === 1 ? 'permesso' : 'segnale'), { enableHighAccuracy: true, timeout: 12000, maximumAge: 5000 }) : no('segnale'));
+const versoUrl = (x, modo) => `https://www.google.com/maps/dir/?api=1&destination=${x.lat},${x.lng}&travelmode=${{ piedi: 'walking', auto: 'driving', mezzi: 'transit' }[modo]}`;
+
 /* Passare un file al telefono: foglio Condividi se c'è, altrimenti si scarica */
 async function consegna(file) {
   try { if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer:coarse)').matches) { await navigator.share({ files: [file] }); return true; } }
