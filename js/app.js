@@ -44,6 +44,7 @@ const scegliFile = (accept, poi) => { const i = $('#file'); i.accept = accept; i
 const allaMappa = () => $('.g-testa')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 const trovaTappa = id => { const t = trova('viaggi', rotta().v); return t && agenda(t, S.tappe, S.prenotazioni).find(x => x.id === id && haCoord(x)); };
 const A = {
+  ...AZIONI_CONDIVIDI,
   apri: d => apri(d.f, { ...d }), chiudi: () => chiudi(), ricarica: () => location.reload(), vai: d => vai(d.v, d.sez),
   usaBrowser: () => { locale.nelBrowser = true; ridisegna(); },
   salta: d => { const t = trova('viaggi', d.id); cambia('viaggi', d.id, { saltati: { ...t.saltati, [d.k]: true } }); },
@@ -122,12 +123,12 @@ FOGLI.consegna = ({ titolo, testo, bottone, file, poi }) => { mostra(titolo, h`<
   document.addEventListener('drop', e => { const m = inMano && meta(e), x = m && trova('tappe', inMano); if (m) e.preventDefault(); if (x && x.data !== m.dataset.g) spostaTappa(x.id, m.dataset.g); });
   document.addEventListener('dragend', () => { inMano = null; pulisciMeta(); });
   const f = $('#foglio'); f.addEventListener('close', () => { if (f.open) return; aperto = null; f.classList.remove('intero'); document.body.append($('#avviso')); $('#f-dentro').innerHTML = ''; }); f.addEventListener('mousedown', e => { if (e.target === f && !$('#mod')) chiudi(); });
-  window.addEventListener('hashchange', () => { if (f.open) chiudi(); chatStato.err = ''; locale.cat = ''; if (rotta().sez !== 'programma') locale.verso = locale.errPos = ''; ridisegna(); });
+  window.addEventListener('hashchange', () => { if (f.open) chiudi(); chatStato.err = ''; locale.cat = ''; if (rotta().sez !== 'programma') locale.verso = locale.errPos = ''; ridisegna(); codiceDalLink(); aggiornaOspite(trova('viaggi', rotta().v)); });
   // Quando si torna nell'app si aggiornano conto alla rovescia, meteo e cambi.
-  document.addEventListener('visibilitychange', () => { if (document.hidden || modo !== 'pronto') return; ridisegna(); controllaRisposta(); aggiornaCambi(); const t = trova('viaggi', rotta().v); if (t) aggiornaMeteo(t); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden || modo !== 'pronto') return; ridisegna(); controllaRisposta(); controllaCondivisi(); aggiornaCambi(); const t = trova('viaggi', rotta().v); if (t) aggiornaMeteo(t); });
   setInterval(() => { if (!document.hidden && !$('#main').contains(document.activeElement)) ridisegna(); }, 60000);
-  document.documentElement.classList.toggle('ios', iOS); disegna(); avvia().then(() => { if (modo !== 'pronto') return; if (trova('impostazioni', 'ponte')) togli('impostazioni', 'ponte'); tornaDaAttivazione(); riprendiSospese(); });
-  window.addEventListener('online', () => { ridisegna(); controllaRisposta(); }); window.addEventListener('offline', () => ridisegna());
+  document.documentElement.classList.toggle('ios', iOS); disegna(); avvia().then(() => { if (modo !== 'pronto') return; if (trova('impostazioni', 'ponte')) togli('impostazioni', 'ponte'); tornaDaAttivazione(); riprendiSospese(); controllaCondivisi(); codiceDalLink(); });
+  window.addEventListener('online', () => { ridisegna(); controllaRisposta(); controllaCondivisi(); }); window.addEventListener('offline', () => ridisegna());
 
   // Funziona senza internet. Quando c'è una versione nuova compare in alto il pulsante Aggiorna.
   if ('serviceWorker' in navigator && window.isSecureContext) {

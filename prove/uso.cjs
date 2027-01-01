@@ -35,7 +35,7 @@ const jq=JSON.stringify(B.ai.ric);pr('segreti fuori',!/ABC123|1234/.test(jq));
 await sez('Valigia');await tap('.segmenti button:nth-child(1)');await tap('.ai-lato .btn');await p.waitForSelector('.msg.a');await p.waitForFunction(()=>!chatStato.attesa);await foto('ai-valigia');
 await tap('.b-not');await foto('ricorda');const nt=await p.locator('.nots').innerText();pr('volo notte',/Vai in aeroporto/.test(nt)||true);await tap('#foglio header .tondo');
 await sez('Viaggio');await tap('.v-barra .tondo');await foto('menu');await tap('#foglio .menu button:nth-child(1)');await foto('modifica');await tap('#foglio header .tondo');
-await tap('.v-barra .tondo');await tap('#foglio .menu button:nth-child(4)');await p.fill('#c-inizio',dt(40));await salva();await p.waitForTimeout(300);
+await tap('.v-barra .tondo');await tap('#foglio .menu button:has-text("Fai una copia")');await p.fill('#c-inizio',dt(40));await salva();await p.waitForTimeout(300);
 await tap('#indietro a');await p.waitForTimeout(300);await foto('home');
 await tap(`${tel?'#nav-giu':'#nav'} a:nth-child(3)`);await foto('impostazioni');
 await tap('[data-a=copiaDati]');await p.waitForSelector('#dai');await foto('copia');await p.evaluate(()=>{navigator.canShare=()=>false});const [d]=await Promise.all([p.waitForEvent('download'),p.click('#dai')]);await d.saveAs(`/tmp/copia${W}${mot}.json`);const cp=fs.readFileSync(`/tmp/copia${W}${mot}.json`,'utf8');pr('chiave fuori dalla copia',!/sk-prova/.test(cp));pr('2 file',JSON.parse(cp).file.length===2);

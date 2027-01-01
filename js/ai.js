@@ -7,7 +7,7 @@ function contesto(t) {
   return JSON.stringify({
     oggi: oggi(), ora: oraAdesso(), stato: quando(t), viaggio: { nome: t.nome, destinazione: t.destinazione, paese: t.paese, dal: t.inizio, al: t.fine, tipo: TIPI_VIAGGIO[t.tipo], persone: t.persone.length }, preferenze: profilo().preferenze,
     meteo: t.meteo?.giorni || climaDi(t), soldi: { moneta: t.valuta, massimo: c.budget || 'non indicato', speso: Math.round(c.speso), da_pagare: Math.round(c.previsto), per_categoria: Object.fromEntries(c.perCat.map(x => [x.c, Math.round(x.tot)])) },
-    programma: agenda(t, S.tappe, S.prenotazioni).map(x => ({ id: x.id, data: x.data || 'senza giorno', ora: x.ora || '', titolo: x.titolo, bloccata: !!x.pren, dove: x.indirizzo })),
+    programma: agenda(t, S.tappe, S.prenotazioni).map(x => ({ id: x.id, data: x.data || 'senza giorno', ora: x.ora || '', titolo: x.titolo, bloccata: !!x.pren || !!x.osp, dove: x.indirizzo })),
     liste: di('valigia', t).map(x => `${x.fatto ? '[x]' : '[ ]'} ${LISTE[x.lista]}: ${x.nome}`)
   });
 }
@@ -51,7 +51,7 @@ function strumentiViaggio(t, prop) {
     } },
     { name: 'proponi_spese', description: 'Propone di segnare spese che l’utente dice di aver pagato. importo è un numero, valuta un codice come EUR, data AAAA-MM-GG.', parameters: elenco('spese', { desc: TXT, importo: NUM, valuta: TXT, cat: { type: 'string', enum: Object.keys(CAT_SPESA) }, data: TXT }, ['desc', 'importo', 'cat']), esegui: i => proposta(prop, 'spese', arr(i.spese).filter(x => x?.desc && Number.isFinite(x.importo) && x.importo < 1e7 && x.importo > 0).map(x => ({ desc: taglia(x.desc, 120), importo: Math.round(x.importo * 100) / 100, valuta: VALUTE.includes(x.valuta) ? x.valuta : t.valuta, cat: CAT_SPESA[x.cat] ? x.cat : 'altro', data: dataOk(x.data) || oggi() }))) },
     risposte(prop),
-    { name: 'proponi_spostamenti', description: 'Propone di cambiare giorno o ora a cose già in programma e non bloccate, usando il loro id.', parameters: elenco('cambi', { id: TXT, data: TXT, ora: TXT }, ['id', 'data', 'ora']), esegui: i => proposta(prop, 'spostamenti', arr(i.cambi).map(c => ({ c, x: trova('tappe', String(c?.id)) })).filter(({ x, c }) => x && x.v === t.id && gg.includes(c.data)).map(({ x, c }) => ({ id: x.id, titolo: x.titolo, data: c.data, ora: oraOk(c.ora) || x.ora || '' }))) },
+    { name: 'proponi_spostamenti', description: 'Propone di cambiare giorno o ora a cose già in programma e non bloccate, usando il loro id.', parameters: elenco('cambi', { id: TXT, data: TXT, ora: TXT }, ['id', 'data', 'ora']), esegui: i => proposta(prop, 'spostamenti', arr(i.cambi).map(c => ({ c, x: trova('tappe', String(c?.id)) })).filter(({ x, c }) => x && !x.osp && x.v === t.id && gg.includes(c.data)).map(({ x, c }) => ({ id: x.id, titolo: x.titolo, data: c.data, ora: oraOk(c.ora) || x.ora || '' }))) },
     { name: 'proponi_liste', description: 'Propone cose da mettere in valigia (lista "valigia") o da fare e comprare prima di partire (lista "fare", con data facoltativa AAAA-MM-GG per essere avvisati). Non ripetere quelle già presenti.', parameters: elenco('voci', { nome: TXT, lista: { type: 'string', enum: Object.keys(LISTE) }, quantita: NUM, data: TXT, perche: { type: 'string', description: 'massimo 10 parole' } }, ['nome', 'lista']), esegui: i => proposta(prop, 'valigia', arr(i.voci).filter(x => x?.nome).map(x => ({ nome: taglia(x.nome, 120), lista: LISTE[x.lista] ? x.lista : 'valigia', qta: Math.max(1, Math.round(+x.quantita) || 1), scadenza: x.lista === 'fare' ? dataOk(x.data) : '', perche: taglia(x.perche) }))) }
   ];
 }

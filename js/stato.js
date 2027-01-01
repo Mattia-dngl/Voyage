@@ -26,7 +26,7 @@ async function tx(negozio, tipo, fai, ancora = true) {
 const canale = 'BroadcastChannel' in window ? new BroadcastChannel('voyage') : null;
 let inCorso = Promise.resolve();
 function scrivi(r, id, val) {
-  const k = r + '/' + id, copia = val && JSON.parse(JSON.stringify(val));
+  if (['viaggi', 'tappe', 'prenotazioni'].includes(r)) daSincronizzare(); const k = r + '/' + id, copia = val && JSON.parse(JSON.stringify(val));
   inCorso = inCorso.then(() => tx('dati', 'readwrite', s => { copia ? s.put(copia, k) : s.delete(k); })).then(() => canale?.postMessage('cambiato'), e => { console.error(e); avviso(e?.name === 'QuotaExceededError' ? 'Il telefono è pieno: libera un po’ di spazio e riprova.' : 'Non sono riuscito a salvare. Chiudi e riapri l’app.', null, 'attento'); });
 }
 function metti(r, o) { const i = S[r].findIndex(x => x.id === o.id); S[r] = i < 0 ? [...S[r], o] : S[r].map((x, k) => k === i ? o : x); }
@@ -83,7 +83,7 @@ async function pulisciFile() { try { const usati = fileUsati(), k = await tx('fi
 const inTesto = dati => new Promise(si => { const l = new FileReader(); l.onload = () => si(l.result.split(',')[1] || ''); l.readAsDataURL(new Blob([dati])); });
 const daTestoLento = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
 async function creaCopia() {
-  await inCorso; const parti = ['{"app":"voyage","versione":1,"quando":' + JSON.stringify(new Date().toISOString()) + ',"dati":' + JSON.stringify({ ...S, impostazioni: S.impostazioni.filter(x => x.id === 'profilo') }) + ',"file":['];
+  await inCorso; const parti = ['{"app":"voyage","versione":1,"quando":' + JSON.stringify(new Date().toISOString()) + ',"dati":' + JSON.stringify({ ...S, impostazioni: S.impostazioni.filter(x => ['profilo', 'condivisi'].includes(x.id)) }) + ',"file":['];
   let n = 0; for (const id of fileUsati()) { const f = await leggiFile(id); if (f) parti.push((n++ ? ',' : '') + JSON.stringify({ id, nome: f.nome, tipo: f.tipo, peso: f.peso, b64: await inTesto(f.dati) })); }
   return new File([...parti, ']}'], `voyage-copia-${oggi()}.json`, { type: 'application/json' });
 }
@@ -96,7 +96,7 @@ function leggiCopia(testo) {
   n.valigia = n.valigia.map(x => x.lista === 'acquisti' ? { ...x, lista: 'fare' } : x).concat((d.promemoria || []).map(x => ({ id: x.id, v: x.v, lista: 'fare', nome: x.testo, qta: 1, fatto: !!x.fatto, scadenza: x.data, ora: x.ora })));
   n.tappe = n.tappe.concat((d.preferiti || []).filter(x => id.has(x.v)).map(x => ({ id: x.id, v: x.v, titolo: x.nome, tipo: x.tipo, data: '', ora: '', indirizzo: x.zona || '', note: x.note || '', lat: x.lat, lng: x.lng })));
   if (o.app !== 'voyage') for (const r of ['prenotazioni', 'documenti']) n[r] = n[r].map(x => ({ ...x, file: [] }));
-  n.impostazioni = n.impostazioni.filter(x => x.id === 'profilo');
+  n.impostazioni = n.impostazioni.filter(x => ['profilo', 'condivisi'].includes(x.id));
   return { dati: n, file: (Array.isArray(o.file) ? o.file : []).filter(f => f?.id && typeof f.b64 === 'string') };
 }
 async function ripristina({ dati, file }) {

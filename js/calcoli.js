@@ -94,7 +94,7 @@ const lungo = l => l.slice(1).reduce((s, x, i) => s + km(l[i], x), 0);
 const kmTesto = n => n < 1 ? Math.round(n * 1000 / 10) * 10 + ' m' : n.toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' km';
 // Riordina solo le tappe libere: prenotazioni e pasti restano al loro orario.
 function ottimizza(giorno) {
-  const l = giorno.filter(haCoord), liberi = l.map((x, i) => i).filter(i => !l[i].pren && l[i].stato !== 'prenotata' && l[i].tipo !== 'ristorante' && l[i].ora);
+  const l = giorno.filter(haCoord), liberi = l.map((x, i) => i).filter(i => !l[i].pren && !l[i].osp && l[i].stato !== 'prenotata' && l[i].tipo !== 'ristorante' && l[i].ora);
   if (liberi.length < 2) return null;
   const prima = lungo(l), cose = liberi.map(i => l[i]);
   let best = { d: prima, p: cose };
