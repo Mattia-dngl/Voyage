@@ -19,7 +19,7 @@ function proposteFatte(c) {
 }
 const regoleViaggio = (t, c) => `Sei l'assistente di viaggio dentro l'app Voyage. ${STILE}
 Usa i dati qui sotto senza farteli ripetere. Le cose "bloccata" hanno un biglietto e non si spostano. Metti vicine le cose vicine, lascia tempo per spostarsi e mangiare.
-Per un programma intero o più cose insieme usa proponi_tappe: l'utente vede un pulsante per accettare, quindi non dire che è già salvato e non ripetere l'elenco nel testo.
+Per un programma intero o più cose insieme usa proponi_tappe: l'utente vede un pulsante per accettare, quindi non dire che è già salvato e non ripetere l'elenco nel testo. Se chiede di rifare o sostituire il programma, metti in togli gli id delle cose non bloccate che il nuovo programma rimpiazza, e tieni conto di quello che ha detto prima nella conversazione.
 Quando parlate di un posto preciso dove l'utente potrebbe andare (museo, ristorante, quartiere, gita) e non è già in programma, prima dai l'informazione, poi usa chiedi_di_aggiungere con 2 o 3 orari liberi sensati: tieni conto di quello che c'è già, delle distanze, degli orari di apertura e dei pasti. Un posto alla volta, e non insistere se ha già detto di no.
 Se l'utente concorda a parole un giorno e un'ora ("sì, giovedì alle 15"), usa subito aggiungi_al_programma. Se manca il giorno o l'ora, chiedilo. Non aggiungere niente che non abbia accettato.
 Usa solo date del viaggio, non passate.
@@ -35,12 +35,13 @@ Se serve una risposta breve dell'utente, usa suggerisci_risposte.
 DATI: ${JSON.stringify({ oggi: oggi(), preferenze: profilo().preferenze, viaggi: S.viaggi.map(t => ({ destinazione: t.destinazione, dal: t.inizio, al: t.fine })) })}`;
 
 const TXT = { type: 'string' }, NUM = { type: 'number' }, elenco = (nome, p, req) => ({ type: 'object', properties: { [nome]: { type: 'array', items: { type: 'object', properties: p, required: req } } }, required: [nome] });
+const conTogli = s => ({ ...s, properties: { ...s.properties, togli: { type: 'array', items: TXT } } });
 const taglia = (x, n = 200) => String(x ?? '').slice(0, n), arr = x => Array.isArray(x) ? x.slice(0, 60) : [], oraOk = x => /^([01]\d|2[0-3]):[0-5]\d$/.test(x) ? x : '', dataOk = x => /^\d{4}-\d\d-\d\d$/.test(x) && !isNaN(data(x)) ? x : '';
 const proposta = (prop, tipo, dati) => { if (!dati.length) throw new Error('nessun elemento valido, controlla date e campi.'); prop.push({ tipo, dati, fatto: false }); return `Mostrato all'utente (${dati.length}), in attesa che accetti.`; };
 function strumentiViaggio(t, prop) {
   const gg = giorniViaggio(t);
   return [
-    { name: 'proponi_tappe', description: 'Propone cose da fare per il programma. data AAAA-MM-GG, oppure vuota se il giorno è da decidere. ora HH:MM.', parameters: elenco('tappe', { titolo: TXT, tipo: { type: 'string', enum: Object.keys(TIPI_TAPPA) }, data: TXT, ora: TXT, indirizzo: TXT, note: TXT }, ['titolo', 'tipo', 'data', 'ora']), esegui: i => proposta(prop, 'tappe', arr(i.tappe).filter(x => x?.titolo && (!x.data || gg.includes(x.data))).map(x => ({ titolo: taglia(x.titolo), tipo: TIPI_TAPPA[x.tipo] ? x.tipo : 'altro', data: x.data || '', ora: oraOk(x.ora), indirizzo: taglia(x.indirizzo), note: taglia(x.note, 400) }))) },
+    { name: 'proponi_tappe', description: 'Propone cose da fare per il programma. togli: id delle cose già in programma da togliere, solo se l’utente vuole rifarlo o cambiarle. data AAAA-MM-GG, oppure vuota se il giorno è da decidere. ora HH:MM.', parameters: conTogli(elenco('tappe', { titolo: TXT, tipo: { type: 'string', enum: Object.keys(TIPI_TAPPA) }, data: TXT, ora: TXT, indirizzo: TXT, note: TXT }, ['titolo', 'tipo', 'data', 'ora'])), esegui: i => { const r = proposta(prop, 'tappe', arr(i.tappe).filter(x => x?.titolo && (!x.data || gg.includes(x.data))).map(x => ({ titolo: taglia(x.titolo), tipo: TIPI_TAPPA[x.tipo] ? x.tipo : 'altro', data: x.data || '', ora: oraOk(x.ora), indirizzo: taglia(x.indirizzo), note: taglia(x.note, 400) }))); const via = [...new Set(arr(i.togli).map(String))].map(id => trova('tappe', id)).filter(x => x && x.v === t.id && !x.osp).map(x => ({ id: x.id, titolo: x.titolo })); if (via.length) prop.at(-1).togli = via; return r; } },
     { name: 'chiedi_di_aggiungere', description: 'Chiede all’utente se vuole aggiungere al programma un posto di cui state parlando. Vede un pulsante per ogni orario proposto, più «Altro orario» e «No, grazie». Proponi da 1 a 3 orari liberi. data AAAA-MM-GG, ora HH:MM.', parameters: { type: 'object', properties: { titolo: TXT, tipo: { type: 'string', enum: Object.keys(TIPI_TAPPA) }, indirizzo: TXT, note: { type: 'string', description: 'una cosa utile da ricordare, massimo 20 parole' }, orari: { type: 'array', items: { type: 'object', properties: { data: TXT, ora: TXT }, required: ['data', 'ora'] } } }, required: ['titolo', 'tipo', 'orari'] }, esegui: i => {
       const orari = arr(i.orari).filter(x => slotOk(t, x?.data, x?.ora) === '').slice(0, 3).map(x => ({ data: x.data, ora: x.ora })); if (!i.titolo) throw new Error('manca il titolo.'); if (!orari.length) throw new Error('nessun orario va bene: ' + (slotOk(t, i.orari?.[0]?.data, i.orari?.[0]?.ora) || 'mancano gli orari') + '. Proponine altri.');
       return proposta(prop, 'chiedi', [{ ...unaTappa(i), orari }]);
@@ -78,14 +79,14 @@ async function invia(t, testo, id, titolo, volte) {
   testo = testo.trim(); if (!testo) return; 
   if (chatStato.attesa) return avviso('Sto ancora rispondendo a un’altra domanda. Aspetta un attimo.', null, 'info');
   const v = t?.id || '', nuova = !id; if (nuova) id = nuovoId();
-  const prop = [], prima = messaggi(id).filter(m => m.t).slice(-16).map(m => ({ role: m.r === 'u' ? 'user' : 'assistant', content: m.t })); while (prima[0]?.role === 'assistant') prima.shift();
+  const prop = [], prima = messaggi(id).filter(m => m.t && !/^Non ho una risposta\. Prova/.test(m.t)).slice(-16).map(m => ({ role: m.r === 'u' ? 'user' : 'assistant', content: m.t })); while (prima[0]?.role === 'assistant') prima.shift();
   Object.assign(chatStato, { err: '', attesa: id, parziale: '', ctl: new AbortController() }); chatStato.bozza[nuova ? 'nuova' : id] = '';
   salvaMsg(id, v, { r: 'u', t: testo, o: Date.now(), attende: (volte || 0) + 1 }); if (titolo && nuova) cambia('chat', id, { titolo }); if (nuova) vaiChat(v, id); scendi(true);
   if (!chiaveAI()) { chatStato.attesa = null; ridisegna(); return; } // la domanda resta lì e parte appena si attiva l'assistente
   const ancora = () => !!trova('chat', id); // la conversazione potrebbe essere stata eliminata nel frattempo
   try {
     const r = await conSegno(() => chiediAI({ istruzioni: t ? regoleViaggio(t, id) : regoleGenerali(), input: [...prima, { role: 'user', content: testo }], strumenti: t ? strumentiViaggio(t, prop) : strumentiGenerali(prop), segnale: chatStato.ctl.signal, suTesto: x => { chatStato.parziale = x; chatStato.segno++; const e = $('#parziale'); if (e && rottaChat() === id) { e.innerHTML = md(x); scendi(); } } }));
-    if (ancora()) salvaMsg(id, v, { r: 'a', t: (r.testo || (prop.length ? 'Ecco qui.' : 'Non ho una risposta. Prova a chiederlo in un altro modo.')) + (r.tagliato ? '\n\n(La risposta era troppo lunga: chiedimi una parte alla volta.)' : ''), o: Date.now(), prop, fonti: r.fonti.slice(0, 5) }); if (ancora() && rottaChat() !== id) avviso('Ho risposto alla tua domanda: la trovi in Assistente', null, 'stelle');
+    if (ancora()) salvaMsg(id, v, { r: 'a', t: (r.testo || (prop.length ? 'Ecco qui.' : 'Dimmi pure.')) + (r.tagliato ? '\n\n(Mi sono fermato a metà: scrivi «continua».)' : ''), o: Date.now(), prop, fonti: r.fonti.slice(0, 5) }); if (ancora() && rottaChat() !== id) avviso('Ho risposto alla tua domanda: la trovi in Assistente', null, 'stelle');
   } catch (e) {
     if (chatStato.ripresa || e?.codice === 'rete') { chatStato.ripresa = false; return; } // la domanda resta salvata e riparte da sola
     if (e?.name === 'AbortError') nonAttende(id);
@@ -138,7 +139,7 @@ function cardProposta(t, m, p, i) {
   const [tit, btn, sez, ic] = PROP[p.tipo] || []; if (!tit || !t) return ''; let gruppi;
   if (p.tipo !== 'valigia') { const g = {}; for (const x of p.dati) (g[x.data || ''] ??= []).push(x); gruppi = Object.entries(g).sort((a, b) => (a[0] || '9').localeCompare(b[0] || '9')).map(([d, l]) => h`<h4>${d ? giornoLungo(d) : 'Senza un giorno'}</h4><ul>${[...l].sort((a, b) => (a.ora || '').localeCompare(b.ora || '')).map(x => h`<li><time>${x.ora || '–'}</time><span>${x.titolo}${x.note && h`<small>${x.note}</small>`}</span></li>`)}</ul>`); }
   else gruppi = h`<ul>${p.dati.map(x => h`<li>${ico(x.lista === 'fare' ? 'lista' : ic)}<span>${x.nome}${x.qta > 1 ? ' ×' + x.qta : ''}<small>${x.scadenza ? 'entro ' + giornoBreve(x.scadenza) : x.perche}</small></span></li>`)}</ul>`;
-  return h`<div class="card proposta"><h3>${ico(ic)}${tit}</h3>${gruppi}${p.fatto ? h`<p class="riga"><span class="st verde">${ico('okc')}Aggiunto</span><a href="#v-${t.id}-${sez}">Guarda</a></p>` : h`<button class="btn verde" data-a="accetta" data-v="${t.id}" data-o="${m.o}" data-i="${i}">${btn}</button>`}</div>`;
+  return h`<div class="card proposta"><h3>${ico(ic)}${tit}</h3>${gruppi}${p.togli?.length ? h`<p class="muto">${p.fatto ? 'Ho tolto' : 'Tolgo'}: ${p.togli.map(x => x.titolo).join(', ')}.</p>` : ''}${p.fatto ? h`<p class="riga"><span class="st verde">${ico('okc')}Aggiunto</span><a href="#v-${t.id}-${sez}">Guarda</a></p>` : h`<button class="btn verde" data-a="accetta" data-v="${t.id}" data-o="${m.o}" data-i="${i}">${p.togli?.length ? 'Sostituisci il programma' : btn}</button>`}</div>`;
 }
 const segnaProp = (c, o, i, cosa) => { const x = trova('chat', c); if (x) salva('chat', { ...x, msgs: x.msgs.map(m => m.o === o && m.prop?.[i] ? { ...m, prop: m.prop.map((q, k) => k === i ? { ...q, ...cosa } : q) } : m) }); };
 const propDi = (c, o, i) => messaggi(c).find(x => x.o === o && x.prop?.[i])?.prop[i];
@@ -150,7 +151,7 @@ function accetta(c, o, i) {
   const t = viaggioDi(c), p = propDi(c, o, i); if (!t || !p || p.fatto) return; const segna = v => segnaProp(c, o, i, { fatto: v });
   let annulla;
   if (p.tipo === 'valigia') { const n = aggiungiVoci(t, p.dati); annulla = () => n.forEach(x => togli('valigia', x.id)); }
-  if (p.tipo === 'tappe') { const n = p.dati.map(x => salva('tappe', { ...x, v: t.id, lat: null, lng: null })); n.forEach(x => trovaPosizione('tappe', x.id)); annulla = () => n.forEach(x => togli('tappe', x.id)); }
+  if (p.tipo === 'tappe') { const n = p.dati.map(x => salva('tappe', { ...x, v: t.id, lat: null, lng: null })); n.forEach(x => trovaPosizione('tappe', x.id)); const via = (p.togli || []).map(x => togli('tappe', x.id)).filter(Boolean); annulla = () => { n.forEach(x => togli('tappe', x.id)); via.forEach(x => salva('tappe', x)); }; }
   if (p.tipo === 'spese') { const n = p.dati.map(x => salva('spese', { v: t.id, da: 'me', tra: [], pagato: true, ...x, tasso: cambio(x.valuta, t.valuta, tassi()) })); annulla = () => n.forEach(x => togli('spese', x.id)); }
   if (p.tipo === 'spostamenti') { const pr = p.dati.map(x => trova('tappe', x.id)).filter(Boolean); p.dati.forEach(x => cambia('tappe', x.id, { data: x.data, ora: x.ora })); annulla = () => pr.forEach(x => cambia('tappe', x.id, { data: x.data, ora: x.ora })); }
   segna(true); avviso('Fatto', () => { annulla(); segna(false); });

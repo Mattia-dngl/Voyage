@@ -1,9 +1,12 @@
 // Collegamento all'assistente: gratis con OpenRouter (chiave sk-or-, si ottiene con un tocco), oppure Claude (sk-ant-) o ChatGPT (sk-). Facoltativo.
 // La chiave è di chi usa l'app, sta solo nel suo telefono e viaggia solo verso il servizio scelto.
-const MODELLO = { claude: 'claude-opus-5-6', openai: 'gpt-5.4-mini', gratis: ['z-ai/glm-5.3:free', 'google/gemma-4-31b-it:free', 'openrouter/free'] }; // gratis: solo modelli che non costano niente
+const MODELLO = { claude: 'claude-opus-5-6', openai: 'gpt-5.4-mini', gratis: [ // solo modelli che non costano niente, al massimo tre per riga: se una riga non dà una risposta intera si passa alla successiva
+  ['nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'nvidia/nemotron-3.5-lightning:free'],
+  ['nvidia/nemotron-3-ultra-550b-a55b:free', 'particle-ai/particle-1:free', 'z-ai/glm-5.3:free'],
+  ['openrouter/free']] };
 const fornitore = (k = chiaveAI()) => k.startsWith('sk-or-') ? 'gratis' : k.startsWith('sk-ant-') ? 'claude' : 'openai';
 const nomeAI = () => ({ claude: 'Claude', openai: 'ChatGPT', gratis: 'AI gratuita' })[chiaveAI() ? fornitore() : 'gratis'];
-const ERR_AI = { chiave: 'La chiave non è più valida. Cambiala in Impostazioni.', credito: 'Il credito è finito. Ricaricalo sul sito dove hai creato la chiave e riprova.', troppe: 'Troppe domande di fila. Aspetta un minuto e riprova.', rete: 'Non riesco a collegarmi. Guarda se hai internet e riprova.', modello: 'La tua chiave non può usare questo modello. Controlla il tuo account.', giorno: 'Per oggi le domande gratis sono finite. Riprova domani.', occupata: 'In questo momento l’AI gratis è molto richiesta. Riprova tra un minuto.', privacy: 'Il tuo account OpenRouter blocca i modelli gratis. Apri openrouter.ai/settings/privacy, consenti i modelli gratuiti e riprova.', rifiuto: 'A questa domanda non posso rispondere. Prova a scriverla in un altro modo.' };
+const ERR_AI = { chiave: 'La chiave non è più valida. Cambiala in Impostazioni.', credito: 'Il credito è finito. Ricaricalo sul sito dove hai creato la chiave e riprova.', troppe: 'Troppe domande di fila. Aspetta un minuto e riprova.', rete: 'Non riesco a collegarmi. Guarda se hai internet e riprova.', modello: 'La tua chiave non può usare questo modello. Controlla il tuo account.', giorno: 'Per oggi le domande gratis sono finite. Riprova domani.', occupata: 'In questo momento l’AI gratis è molto richiesta. Riprova tra un minuto.', privacy: 'Il tuo account OpenRouter blocca i modelli gratis. Apri openrouter.ai/settings/privacy, consenti i modelli gratuiti e riprova.', vuota: 'L’AI gratis non è riuscita a finire la risposta. La domanda è ancora qui: tocca di nuovo Invia.', rifiuto: 'A questa domanda non posso rispondere. Prova a scriverla in un altro modo.' };
 const errAI = e => ERR_AI[e?.codice] || 'Qualcosa è andato storto. Riprova.';
 const guasto = codice => Object.assign(new Error(codice), { codice });
 const interrotto = () => Object.assign(new Error('interrotto'), { name: 'AbortError' });
@@ -79,12 +82,12 @@ const OR = 'https://openrouter.ai/api/v1/';
 function erroreGratis(stato, m = '') {
   return guasto(stato === 401 ? 'chiave' : /data policy|privacy/i.test(m) ? 'privacy' : stato === 402 ? 'credito' : stato === 429 ? (/per-day|per day|daily/i.test(m) ? 'giorno' : 'occupata') : stato === 403 ? 'rifiuto' : stato >= 500 || stato === 408 ? 'occupata' : [400, 404].includes(stato) ? 'modello' : 'altro');
 }
-async function richiestaGratis(corpo, segnale, suTesto, modelli = MODELLO.gratis) {
-  let r; try { r = await fetch(OR + 'chat/completions', { method: 'POST', signal: segnale, referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + chiaveAI() }, body: JSON.stringify({ model: modelli[0], ...(modelli.length > 1 ? { models: modelli } : {}), stream: true, max_tokens: 8000, ...corpo }) }); }
+async function richiestaGratis(corpo, segnale, suTesto, modelli) {
+  let r; try { r = await fetch(OR + 'chat/completions', { method: 'POST', signal: segnale, referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + chiaveAI() }, body: JSON.stringify({ model: modelli[0], ...(modelli.length > 1 ? { models: modelli } : {}), stream: true, max_tokens: 16000, ...(modelli[0] === 'openrouter/free' ? {} : { reasoning: { effort: 'low' } }), ...corpo }) }); }
   catch (e) { throw e?.name === 'AbortError' ? e : guasto('rete'); }
   if (!r.ok) {
     const j = await r.json().catch(() => ({})), e = erroreGratis(r.status, [j.error?.message, j.error?.metadata?.raw].filter(Boolean).join(' '));
-    if (e.codice === 'modello' && modelli.length > 1) return richiestaGratis(corpo, segnale, suTesto, ['openrouter/free']); // l'elenco dei modelli gratis cambia spesso
+    if (e.codice === 'modello' && modelli.length > 1) return richiestaGratis(corpo, segnale, suTesto, MODELLO.gratis.at(-1)); // l'elenco dei modelli gratis cambia spesso
     throw e;
   }
   const l = r.body.getReader(), dec = new TextDecoder(), ch = []; let resto = '', testo = '', fine = '', chiuso = false;
@@ -101,10 +104,20 @@ async function richiestaGratis(corpo, segnale, suTesto, modelli = MODELLO.gratis
   if (!fine && !chiuso) throw guasto('rete'); // risposta tagliata a metà, per esempio perché il telefono si è spento
   return { testo: testo.trim(), chiamate: ch.filter(x => x?.function.name).map((x, i) => ({ ...x, id: x.id || 'c' + i })), fine };
 }
+// I modelli che ragionano possono consumare tutto lo spazio prima di scrivere, o chiudere senza dire niente: in quel caso si chiede a un altro.
+async function rispostaGratis(corpo, segnale, suTesto) {
+  for (const modelli of MODELLO.gratis) {
+    const r = await richiestaGratis(corpo, segnale, suTesto, modelli), intere = r.chiamate.filter(c => { try { JSON.parse(c.function.arguments || '{}'); return true; } catch { return false; } });
+    if (r.fine === 'length' ? intere.length || r.testo && !r.chiamate.length : r.testo || r.chiamate.length) return r.fine === 'length' ? { ...r, chiamate: intere } : r;
+    suTesto?.('');
+  }
+  throw guasto('vuota');
+}
 async function giroGratis({ istruzioni, input, strumenti: st, suTesto, segnale }) {
   const tools = st.map(({ esegui, ...x }) => ({ type: 'function', function: x })), messages = [{ role: 'system', content: istruzioni + '\n\nNon puoi cercare sul web. Se servono orari, prezzi o eventi di oggi, di\' che vanno controllati.' }, ...input]; let testo = '', fine = '';
   for (let giro = 0; giro < 5; giro++) {
-    const prima = testo ? testo + '\n\n' : '', r = await richiestaGratis({ messages, tools, ...(giro === 4 ? { tool_choice: 'none' } : {}) }, segnale, t => suTesto?.(prima + t));
+    const prima = testo ? testo + '\n\n' : '', fatto = messages.some(m => m.role === 'tool' && !/^Errore/.test(m.content)); let r;
+    try { r = await rispostaGratis({ messages, tools, ...(giro === 4 ? { tool_choice: 'none' } : {}) }, segnale, t => suTesto?.(prima + t)); } catch (e) { if (e.codice === 'vuota' && (testo || fatto)) break; throw e; } // la proposta c'è già: basta quella
     fine = r.fine; if (r.testo) testo = prima + r.testo; if (!r.chiamate.length) break;
     messages.push({ role: 'assistant', content: r.testo || null, tool_calls: r.chiamate });
     for (const c of r.chiamate) { let out; try { const s = st.find(x => x.name === c.function.name); if (!s) throw new Error('strumento sconosciuto'); out = s.esegui(JSON.parse(c.function.arguments || '{}')); } catch (e) { out = 'Errore: ' + e.message; } messages.push({ role: 'tool', tool_call_id: c.id, content: String(out) }); }
