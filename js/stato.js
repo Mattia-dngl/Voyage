@@ -75,7 +75,7 @@ async function carica(orig) {
     return { id, nome: f.name, tipo, peso: f.size };
   } catch (e) { console.error(e); avviso(e?.name === 'QuotaExceededError' ? 'Il telefono è pieno: libera un po’ di spazio e riprova.' : 'Non riesco ad aprire questo file. Provane un altro.', null, 'attento'); return null; }
 }
-const fileUsati = () => new Set([...S.prenotazioni, ...S.documenti].flatMap(x => (x.file || []).map(f => f.id)).concat(S.viaggi.map(t => t.fotoId).filter(Boolean)));
+const fileUsati = () => new Set([...S.prenotazioni, ...S.documenti, ...S.tappe].flatMap(x => (x.file || []).map(f => f.id)).concat(S.viaggi.map(t => t.fotoId).filter(Boolean)));
 // All'avvio elimina i file che non servono più a nessuno (per esempio dopo aver cancellato un viaggio).
 async function pulisciFile() { try { const usati = fileUsati(), k = await tx('file', 'readonly', s => chiediDb(s.getAllKeys())), via = k.filter(x => !usati.has(x)); if (via.length) await tx('file', 'readwrite', s => { via.forEach(x => s.delete(x)); }); } catch {} }
 

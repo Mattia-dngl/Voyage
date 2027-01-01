@@ -50,7 +50,7 @@ V.programma = t => {
 };
 function tappaRiga(t, x, dopo) {
   const [, i, tinta] = TIPI_TAPPA[x.tipo] || TIPI_TAPPA.altro, d = dopo && haCoord(x) && haCoord(dopo) ? km(x, dopo) : 0;
-  return h`<li ${!x.pren && !x.osp && new Html(`draggable="true" data-trascina="${esc(x.id)}"`)}><time>${x.ora || '–'}</time>${bollo(x.ico || i, x.tinta || tinta)}<div class="card tappa"><button class="copri" data-a="tappa" data-id="${x.id}" data-v="${t.id}" aria-label="Apri ${x.titolo}"></button><div><h3>${x.titolo}</h3>${x.indirizzo && h`<p class="riga">${ico('pin')}${x.indirizzo}</p>`}${x.pren ? h`<p class="riga"><span class="st verde">${ico('ticket')}Biglietto</span></p>` : ''}${x.note && h`<p class="nota-t">${x.note}</p>`}</div>${ico('dx')}</div>${d > .05 && h`<span class="tratto">${kmTesto(d)}${d < 2.5 ? ` · ${Math.max(1, Math.round(d * 1.3 / 4.5 * 60))} min a piedi` : ''}</span>`}</li>`;
+  return h`<li ${!x.pren && !x.osp && new Html(`draggable="true" data-trascina="${esc(x.id)}"`)}><time>${x.ora || '–'}</time>${bollo(x.ico || i, x.tinta || tinta)}<div class="card tappa"><button class="copri" data-a="tappa" data-id="${x.id}" data-v="${t.id}" aria-label="Apri ${x.titolo}"></button><div><h3>${x.titolo}</h3>${x.indirizzo && h`<p class="riga">${ico('pin')}${x.indirizzo}</p>`}${x.pren || fileDi(x) ? h`<p class="riga"><span class="st verde">${ico('ticket')}Biglietto</span></p>` : ''}${x.note && h`<p class="nota-t">${x.note}</p>`}</div>${ico('dx')}</div>${d > .05 && h`<span class="tratto">${kmTesto(d)}${d < 2.5 ? ` · ${Math.max(1, Math.round(d * 1.3 / 4.5 * 60))} min a piedi` : ''}</span>`}</li>`;
 }
 let datiMappa = null;
 // La giornata sulla mappa: tappe numerate, percorso e, se serve, la strada da dove ti trovi a una tappa.
@@ -101,8 +101,9 @@ function cardBiglietto(r, x) {
   return h`<article class="card pren"><button class="pr-testa" data-a="apri" data-f="dettaglio" data-r="${r}" data-id="${x.id}">${bollo(i, tinta)}<span><small>${n}</small><b>${tit}</b><small>${q}</small></span>${ico('dx')}</button>${fileDi(x) ? h`<div class="pr-piede"><button class="btn verde" data-a="mostraFile" data-r="${r}" data-id="${x.id}">${ico('ticket')}${r === 'documenti' ? 'Mostra documento' : 'Mostra biglietto'}</button></div>` : h`<div class="pr-piede"><button class="btn chiaro" data-a="allega" data-r="${r}" data-id="${x.id}">${ico('foto')}Aggiungi foto o PDF</button></div>`}</article>`;
 }
 V.biglietti = t => {
-  const l = di('prenotazioni', t).sort((a, b) => (a.data + (a.ora || '')).localeCompare(b.data + (b.ora || ''))), o = oggi(), via = x => (x.dataFine || x.data) < o, att = l.filter(x => !via(x)), pas = l.filter(via), docs = S.documenti.filter(d => d.v === t.id || !d.v);
-  return h`${!l.length && !docs.length ? vuoto('ticket', 'Ancora nessun biglietto', 'Salva voli, hotel e documenti. Le foto e i PDF restano solo nel tuo telefono e si aprono anche senza internet.', btnApri('scegliBiglietto', t, 'Aggiungi il primo')) : ''}
+  const l = di('prenotazioni', t).sort((a, b) => (a.data + (a.ora || '')).localeCompare(b.data + (b.ora || ''))), o = oggi(), via = x => (x.dataFine || x.data) < o, att = l.filter(x => !via(x)), pas = l.filter(via), docs = S.documenti.filter(d => d.v === t.id || !d.v), ric = t.ospite ? ricevuti(t) : [];
+  return h`${!l.length && !docs.length && !ric.length ? vuoto('ticket', 'Ancora nessun biglietto', 'Salva voli, hotel e documenti. Foto e PDF si aprono anche senza internet. Gli altri li vedono solo se condividi il viaggio.', btnApri('scegliBiglietto', t, 'Aggiungi il primo')) : ''}
+  ${ric.length ? h`<section><div class="titolo"><h2>Ricevuti con il codice</h2></div><div class="griglia g2">${ric.map(cardRicevuto)}</div></section>` : ''}
   ${att.length ? h`<div class="griglia g2">${att.map(x => cardBiglietto('prenotazioni', x))}</div>` : ''}
   ${docs.length ? h`<section><div class="titolo"><h2>Documenti</h2></div><div class="griglia g2">${docs.map(x => cardBiglietto('documenti', x))}</div></section>` : ''}
   ${pas.length ? h`<section class="usati"><div class="titolo"><h2>Già usati</h2></div><div class="griglia g2">${pas.map(x => cardBiglietto('prenotazioni', x))}</div></section>` : ''}`;

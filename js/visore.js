@@ -3,12 +3,12 @@ let pdfP = null;
 const pdfjs = () => pdfP ??= import(new URL('lib/pdf.min.mjs', document.baseURI).href).then(m => { m.GlobalWorkerOptions.workerSrc = new URL('lib/pdf.worker.min.mjs', document.baseURI).href; return m; }, e => { pdfP = null; throw e; });
 FOGLI.visore = ({ r, id }) => {
   const x = trova(r, id); $('#foglio').classList.add('intero');
-  mostra(x.titolo || x.nome, h`${x.codice && h`<div class="cod-grande"><small>Codice</small><b>${x.codice}</b></div>`}${(x.file || []).map(f => h`<section class="vis" data-file="${f.id}"><div class="pagine"><p class="muto">Apro ${f.nome}…</p></div><div class="bottoni"><button class="btn chiaro mini" data-a="condividiFile" data-file="${f.id}">${ico('condividi')}Condividi</button><button class="btn testo mini rosso" data-a="togliFile" data-r="${r}" data-id="${id}" data-file="${f.id}">${ico('cestino')}Togli</button></div></section>`)}${x.link && h`<a class="btn chiaro" href="${linkFuori(x.link)}" target="_blank" rel="noopener">${ico('web')}Apri il link</a>`}`);
-  for (const f of x.file || []) disegnaFile(f, $(`.vis[data-file="${f.id}"] .pagine`));
+  mostra(x.titolo || x.nome, h`${x.codice && h`<div class="cod-grande"><small>Codice</small><b>${x.codice}</b></div>`}${(x.file || []).map(f => h`<section class="vis" data-file="${f.id}"><div class="pagine"><p class="muto">Apro ${f.nome}…</p></div><div class="bottoni"><button class="btn chiaro mini" data-a="condividiFile" data-file="${f.id}">${ico('condividi')}Condividi</button>${x.osp ? '' : h`<button class="btn testo mini rosso" data-a="togliFile" data-r="${r}" data-id="${id}" data-file="${f.id}">${ico('cestino')}Togli</button>`}</div></section>`)}${x.link && h`<a class="btn chiaro" href="${linkFuori(x.link)}" target="_blank" rel="noopener">${ico('web')}Apri il link</a>`}`);
+  for (const f of x.file || []) disegnaFile(f, $(`.vis[data-file="${f.id}"] .pagine`), x.v);
 };
-async function disegnaFile(f, box) {
+async function disegnaFile(f, box, v) {
   const errore = t => { if (box.isConnected) box.innerHTML = h`<p class="err">${t}</p>`; };
-  let d; try { d = await leggiFile(f.id); } catch {} if (!d) return errore('Questo file non è in questo telefono. Aggiungilo di nuovo.');
+  let d; try { d = await leggiFile(f.id); } catch {} if (!d && f.da) try { d = await scaricaFile(v, f); } catch { return errore('Non riesco a scaricarlo. Guarda se hai internet e riprova.'); } if (!d) return errore('Questo file non è in questo telefono. Aggiungilo di nuovo.');
   if (d.tipo !== 'application/pdf') { const i = new Image(), u = URL.createObjectURL(new Blob([d.dati], { type: d.tipo })); i.alt = f.nome; i.onload = () => URL.revokeObjectURL(u); i.onerror = () => { URL.revokeObjectURL(u); errore('Non riesco a mostrare questa foto. Prova con Condividi.'); }; i.src = u; box.replaceChildren(i); return; }
   try {
     const m = await pdfjs(), base = new URL('lib/', document.baseURI).href, doc = await m.getDocument({ data: d.dati.slice(0), standardFontDataUrl: base + 'standard_fonts/', wasmUrl: base + 'wasm/', isEvalSupported: false }).promise; box.replaceChildren();
