@@ -4,7 +4,7 @@ App per organizzare i viaggi: programma, valigia, biglietti, spese, informazioni
 
 ## Dove stanno i dati
 
-Solo nel telefono (o nel browser) di chi la usa. In questo repository non c'è nessun dato personale. Le foto e i PDF dei biglietti vengono copiati nella memoria dell'app e si aprono anche senza internet. Solo se condividi un viaggio con un codice, una copia del programma e dei file dei suoi biglietti va su Supabase, finché non smetti di condividere; i file in «Documenti» non partono mai. Chi cambia telefono usa **Impostazioni, Salva una copia** e poi **Riprendi una copia**.
+Solo nel telefono (o nel browser) di chi la usa. In questo repository non c'è nessun dato personale. Le foto e i PDF dei biglietti vengono copiati nella memoria dell'app e si aprono anche senza internet. Solo se condividi un viaggio con un codice, una copia del programma va su Supabase, finché non smetti di condividere. Foto, PDF e documenti non partono mai. Chi cambia telefono usa **Impostazioni, Salva una copia** e poi **Riprendi una copia**.
 
 ## Il PDF del viaggio
 
@@ -21,7 +21,7 @@ A viaggio finito l'app propone di creare un PDF con copertina, giorni, biglietti
 | --- | --- | --- |
 | Open-Meteo | ricerca città e meteo | nome della città, posizione, date |
 | Frankfurter | cambi | niente |
-| Supabase (progetto voyage) | condividere un programma con un codice, solo se lo chiedi | giorni, orari, titoli, posti, foto e PDF dei biglietti; mai note, codici, prezzi e «Documenti» |
+| Supabase (progetto voyage) | condividere un programma con un codice, solo se lo chiedi | giorni, orari, titoli, posti; mai foto, PDF, note, codici e prezzi |
 | Photon di komoot (photon.komoot.io) | trovare un posto mentre scrivi il nome | il nome scritto e la posizione della destinazione |
 | FOSSGIS (routing.openstreetmap.de) | percorso tra le tappe e da dove sei | posizione delle tappe e, solo con «Come ci arrivo», la tua |
 | OpenStreetMap (mappe e Nominatim) | mappa e posizione dei luoghi | nome o indirizzo del luogo, zona vista |

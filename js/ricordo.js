@@ -115,7 +115,7 @@ async function creaRicordo(t) {
   for (const x of allegatiViaggio(t)) for (const f of x.file || []) {
     if (visti.has(f.id)) continue; visti.add(f.id); const n = doc.getPageCount();
     try {
-      let d = await leggiFile(f.id); if (!d && f.da) d = await scaricaFile(t.id, f); if (!d) throw new Error('non c’è');
+      let d = await leggiFile(f.id); if (!d) throw new Error('non c’è');
       if (d.tipo === 'application/pdf') {
         let pagine; try { const o = await PDFDocument.load(d.dati); if (o.getPages().some(p => p.getRotation().angle % 360) || o.getForm().getFields().length) throw 0; pagine = await doc.embedPdf(o, o.getPageIndices()); await doc.flush(); } catch { pagine = null; }
         if (pagine) for (const p of pagine) { await foglio(x); pag.drawPage(p, metti(p.width, p.height)); }
@@ -144,6 +144,6 @@ const AZIONI_RICORDO = {
 const statoFine = t => t.fine < oggi();
 FOGLI.libera = ({ id }) => {
   const t = trova('viaggi', id), p = pesoViaggio(t), no = t.ricordoNo || [];
-  mostra('Hai salvato il PDF?', h`<p class="lead">Aprilo e guarda che ci sia tutto. Poi puoi eliminare il viaggio dall’app${p ? ` e liberare ${pesoTesto(p)}` : ''}.</p>${no.length ? h`<p class="err">Questi file non sono nel PDF: ${no.join(', ')}. Salvali prima di eliminare.</p>` : ''}<p class="muto">${condDi(t) ? 'Il codice smette di funzionare e i file spariscono anche dal server. Chi l’ha già aperto tiene la sua copia. ' : ''}Le chat con l’assistente non sono nel PDF.</p>`, h`<button type="button" class="btn chiaro" data-a="chiudi">Lo tengo ancora</button><button type="button" class="btn rosso-pieno" data-a="liberaViaggio" data-id="${id}">Ho il PDF, elimina</button>`);
+  mostra('Hai salvato il PDF?', h`<p class="lead">Aprilo e guarda che ci sia tutto. Poi puoi eliminare il viaggio dall’app${p ? ` e liberare ${pesoTesto(p)}` : ''}.</p>${no.length ? h`<p class="err">Questi file non sono nel PDF: ${no.join(', ')}. Salvali prima di eliminare.</p>` : ''}<p class="muto">${condDi(t) ? 'Il codice smette di funzionare e il programma sparisce anche dal server. Chi l’ha già aperto tiene la sua copia. ' : ''}Le chat con l’assistente non sono nel PDF.</p>`, h`<button type="button" class="btn chiaro" data-a="chiudi">Lo tengo ancora</button><button type="button" class="btn rosso-pieno" data-a="liberaViaggio" data-id="${id}">Ho il PDF, elimina</button>`);
 };
 const cartaRicordo = t => !statoFine(t) ? '' : h`<div class="card passo">${bollo('archivio', 'salvia')}<div><h2>${t.ricordo ? 'Hai già il PDF di questo viaggio' : 'Viaggio finito! Lo tieni in un PDF?'}</h2><p>${t.ricordo ? 'Se l’hai salvato, puoi eliminare il viaggio e liberare spazio.' : 'Ci metto giorni, spese, foto e biglietti. Poi puoi eliminare il viaggio e liberare spazio.'}</p></div><div class="bottoni">${t.ricordo ? h`<button class="btn chiaro" data-a="apri" data-f="libera" data-id="${t.id}">Elimina il viaggio</button><button class="btn testo" data-a="ricordo" data-id="${t.id}">Rifai il PDF</button>` : h`<button class="btn verde" data-a="ricordo" data-id="${t.id}">${ico('doc')}Crea il PDF</button>`}</div></div>`;

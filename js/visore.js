@@ -8,7 +8,7 @@ FOGLI.visore = ({ r, id }) => {
 };
 async function disegnaFile(f, box, v) {
   const errore = t => { if (box.isConnected) box.innerHTML = h`<p class="err">${t}</p>`; };
-  let d; try { d = await leggiFile(f.id); } catch {} if (!d && f.da) try { d = await scaricaFile(v, f); } catch { return errore('Non riesco a scaricarlo. Guarda se hai internet e riprova.'); } if (!d) return errore('Questo file non è in questo telefono. Aggiungilo di nuovo.');
+  let d; try { d = await leggiFile(f.id); } catch {} if (!d) return errore('Questo file non è in questo telefono. Aggiungilo di nuovo.');
   if (d.tipo !== 'application/pdf') { const i = new Image(), u = URL.createObjectURL(new Blob([d.dati], { type: d.tipo })); i.alt = f.nome; i.onload = () => URL.revokeObjectURL(u); i.onerror = () => { URL.revokeObjectURL(u); errore('Non riesco a mostrare questa foto. Prova con Condividi.'); }; i.src = u; box.replaceChildren(i); return; }
   try {
     const m = await pdfjs(), base = new URL('lib/', document.baseURI).href, doc = await m.getDocument({ data: d.dati.slice(0), standardFontDataUrl: base + 'standard_fonts/', wasmUrl: base + 'wasm/', isEvalSupported: false }).promise; box.replaceChildren();
