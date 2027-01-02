@@ -6,6 +6,10 @@ App per organizzare i viaggi: programma, valigia, biglietti, spese, informazioni
 
 Solo nel telefono (o nel browser) di chi la usa. In questo repository non c'è nessun dato personale. Le foto e i PDF dei biglietti vengono copiati nella memoria dell'app e si aprono anche senza internet. Solo se condividi un viaggio con un codice, una copia del programma e dei file dei suoi biglietti va su Supabase, finché non smetti di condividere; i file in «Documenti» non partono mai. Chi cambia telefono usa **Impostazioni, Salva una copia** e poi **Riprendi una copia**.
 
+## Il PDF del viaggio
+
+A viaggio finito l'app propone di creare un PDF con copertina, giorni, biglietti, spese, valigia e file allegati (`js/ricordo.js`, con pdf-lib). Si crea nel telefono. Dopo averlo salvato si può eliminare il viaggio: si libera spazio anche su Supabase, perché il codice condiviso viene chiuso.
+
 ## Installarla
 
 - **iPhone:** apri l'indirizzo con Safari, tocca Condividi, poi «Aggiungi alla schermata Home». Usa sempre l'app dalla sua icona.

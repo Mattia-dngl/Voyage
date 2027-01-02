@@ -16,6 +16,7 @@ VISTE.home = () => {
   return h`<div class="testata"><h1>I tuoi viaggi</h1><button class="btn verde" data-a="apri" data-f="viaggio">${ico('piu')}Nuovo viaggio</button></div>
   ${avvisoCopia()}
   ${p ? h`<a class="grande-v" href="#v-${p.id}"><img src="${fotoDi(p)}" alt=""><span class="velo"></span><span class="gv">${tagStato(p)}<b>${p.nome}</b><small>${ico('cal')}${periodo(p.inizio, p.fine)}</small></span><span class="btn chiaro">Apri${ico('freccia')}</span></a>` : h`<p class="muto">Nessuna partenza in vista.</p>`}
+  ${(x => x ? h`<div class="consiglio">${ico('archivio')}<p><b>«${x.nome}» è finito.</b> Tienilo in un PDF, poi puoi liberare spazio.</p><a class="btn verde mini" href="#v-${x.id}">Guarda</a></div>` : '')(pas.find(t => !t.ricordo))}
   ${altri.length ? h`<section><div class="titolo"><h2>Più avanti</h2></div><div class="griglia g3">${altri.map(cardViaggio)}</div></section>` : ''}
   ${pas.length ? h`<section><div class="titolo"><h2>Già fatti</h2></div><div class="griglia g3">${pas.map(cardViaggio)}</div></section>` : ''}
   ${arc.length ? h`<details class="piega" data-apri="arch" ${locale.aperti.has('arch') && new Html('open')}><summary>${ico('archivio')}Archiviati (${arc.length})${ico('giu')}</summary><div class="griglia g3">${arc.map(cardViaggio)}</div></details>` : ''}

@@ -43,8 +43,9 @@ const rapidi = d => /^[pq]-/.test(d.id);
 const scegliFile = (accept, poi) => { const i = $('#file'); i.accept = accept; i.value = ''; i.onchange = () => { if (i.files[0]) poi(i.files[0]); }; i.click(); };
 const allaMappa = () => $('.g-testa')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 const trovaTappa = id => { const t = trova('viaggi', rotta().v); return t && agenda(t, S.tappe, S.prenotazioni).find(x => x.id === id && haCoord(x)); };
+function viaViaggio(t) { const salvi = []; for (const r of ['valigia', 'prenotazioni', 'documenti', 'spese', 'tappe', 'chat']) for (const x of di(r, t)) salvi.push([r, togli(r, x.id)]); salvi.push(['viaggi', togli('viaggi', t.id)]); location.hash = '#home'; avviso('Viaggio eliminato', () => salvi.forEach(([r, x]) => salva(r, x))); }
 const A = {
-  ...AZIONI_CONDIVIDI,
+  ...AZIONI_CONDIVIDI, ...AZIONI_RICORDO,
   apri: d => apri(d.f, { ...d }), chiudi: () => chiudi(), ricarica: () => location.reload(), vai: d => vai(d.v, d.sez),
   usaBrowser: () => { locale.nelBrowser = true; ridisegna(); },
   salta: d => { const t = trova('viaggi', d.id); cambia('viaggi', d.id, { saltati: { ...t.saltati, [d.k]: true } }); },
@@ -63,7 +64,7 @@ const A = {
   viaBiglietto: d => { const x = trova(d.r, d.id); elimina(d.r, d.id, x.titolo || x.nome); },
   riordina: d => { const t = tDi(d), o = ottimizza(agenda(t, S.tappe, S.prenotazioni).filter(x => x.data === d.g)); if (!o) return; o.cambi.forEach(c => cambia('tappe', c.id, { ora: c.ora })); avviso(`Fatto: ${kmTesto(o.prima - o.dopo)} in meno`, () => o.cambi.forEach(c => cambia('tappe', c.id, { ora: c.da }))); },
   archivia: d => { const t = trova('viaggi', d.id), p = !!t.archiviato; cambia('viaggi', d.id, { archiviato: !p }); chiudi(); avviso(p ? 'È tornato tra i tuoi viaggi' : 'Archiviato: lo trovi in fondo ai viaggi', () => cambia('viaggi', d.id, { archiviato: p })); },
-  eliminaViaggio: d => { const t = trova('viaggi', d.id); conferma('Eliminare questo viaggio?', `Con «${t.nome}» spariscono anche programma, biglietti, spese e liste.`, 'Elimina', () => { const salvi = []; for (const r of ['valigia', 'prenotazioni', 'documenti', 'spese', 'tappe', 'chat']) for (const x of di(r, t)) salvi.push([r, togli(r, x.id)]); salvi.push(['viaggi', togli('viaggi', t.id)]); location.hash = '#home'; avviso('Viaggio eliminato', () => salvi.forEach(([r, x]) => salva(r, x))); }); },
+  eliminaViaggio: d => { const t = trova('viaggi', d.id); conferma('Eliminare questo viaggio?', `Con «${t.nome}» spariscono anche programma, biglietti, spese e liste.`, 'Elimina', () => viaViaggio(t)); },
   copia: async d => { try { await navigator.clipboard.writeText(d.t); avviso('Copiato'); } catch { avviso('Non riesco a copiare: tieni premuto sul codice.', null, 'attento'); } },
   parla: d => invia(tDi(d), d.q, '', d.tit), rispondi: d => { const c = rottaChat(); invia(viaggioDi(c), d.q, c); },
   allega: d => scegliFile('image/*,application/pdf', async f => { const r = await carica(f), x = trova(d.r, d.id); if (!r || !x) return; cambia(d.r, d.id, { file: [...(x.file || []), r] }); avviso('Aggiunto'); if (aperto?.args.id === d.id) apri(aperto.nome, aperto.args); }),
